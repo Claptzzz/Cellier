@@ -138,6 +138,7 @@ en la raíz de la app, en la banda de nivel y en el estado de la lista.
 | [docs/frontend-verificacion.md](docs/frontend-verificacion.md) | Qué afirma cada script del arnés y qué deudas quedan |
 | [docs/adr/](docs/adr/) | ADR 009–020, decisiones formales escritas |
 | [docs/adr/020](docs/adr/020-decisiones-de-la-fase-2.md) | Decisiones de base de la fase 2: Android primero, builds locales sin EAS, Expo Router, TanStack Query, tipos desde OpenAPI, sin NativeWind, Phosphor, alcance del móvil, Azure |
+| [infra/README.md](infra/README.md) | Bicep de Azure: qué crea y por qué cabe en el gratuito, la regla de firewall, los logs, las extensiones permitidas de Postgres y la migración desde Railway |
 | [mobile/README.md](mobile/README.md) | Skills del móvil, cómo instalarlas y lo que queda pendiente de M0 |
 
 Detalle para agentes, enlazado desde aquí para no cargarlo entero en cada sesión:
