@@ -92,7 +92,10 @@ spring:
       on-profile: dev
 
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:cellier}
+    # sslmode=prefer es el valor por defecto del driver: intenta TLS y, si el servidor no
+    # lo ofrece (el Postgres de docker-compose no lo ofrece), sigue en claro. Explicito para
+    # que DB_SSLMODE pueda cambiarlo, por ejemplo a require para probar contra un TLS local.
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:cellier}?sslmode=${DB_SSLMODE:prefer}
     username: ${DB_USER:cellier}
     password: ${DB_PASSWORD:cellier}
 
@@ -133,7 +136,7 @@ spring:
       on-profile: test
 
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5555}/${DB_NAME:cellier_e2e}
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5555}/${DB_NAME:cellier_e2e}?sslmode=${DB_SSLMODE:prefer}
     username: ${DB_USER:cellier}
     password: ${DB_PASSWORD:cellier}
 
@@ -164,7 +167,12 @@ spring:
       on-profile: prod
 
   datasource:
-    url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}
+    # require: cifrado obligatorio. Si el servidor no ofrece TLS, la conexion FALLA en vez
+    # de caer a texto plano, que es lo que haria el prefer por defecto del driver. Azure
+    # Database for PostgreSQL Flexible Server rechaza conexiones sin TLS de todos modos.
+    # require NO verifica la identidad del servidor (eso es verify-full): ver la deuda con
+    # nombre en el README, seccion "Variables de entorno en produccion".
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}?sslmode=${DB_SSLMODE:require}
     username: ${DB_USER}
     password: ${DB_PASSWORD}
     hikari:

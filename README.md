@@ -198,6 +198,12 @@ API y la SPA. La plataforma de destino es [Railway](https://railway.app), que co
 el `Dockerfile` de la raíz, inyecta el puerto por `PORT` y conecta un servicio PostgreSQL
 aparte.
 
+> **Antes de desplegar en Railway una versión con `DB_SSLMODE`**, añade en las variables del
+> servicio `DB_SSLMODE=prefer`. Desde esa versión el perfil `prod` exige TLS hacia Postgres
+> (`require`) y, si el Postgres de Railway no lo ofrece, la aplicación no arranca. Con
+> `prefer` se conserva exactamente el comportamiento anterior: TLS si el servidor lo ofrece,
+> texto plano si no. Ver [Variables de entorno en producción](#variables-de-entorno-en-producción).
+
 ### Construir la imagen
 
 ```bash
@@ -234,14 +240,15 @@ docker run -d --name cellier-pg --network cellier-prueba \
 docker run --rm --name cellier-app --network cellier-prueba -p 9090:9090 \
   -e SPRING_PROFILES_ACTIVE=prod -e PORT=9090 \
   -e DB_HOST=cellier-pg -e DB_PORT=5432 -e DB_NAME=cellier_prod \
-  -e DB_USER=cellier_prod -e DB_PASSWORD=clave-de-prueba \
+  -e DB_USER=cellier_prod -e DB_PASSWORD=clave-de-prueba -e DB_SSLMODE=disable \
   -e GOOGLE_CLIENT_ID=<el real> \
   -e JWT_SECRET="$(openssl rand -base64 48)" \
   cellier
 ```
 
 Un `PORT` distinto de 8080 a propósito: es la única forma de comprobar que la aplicación lo
-lee de verdad y no está escuchando en el puerto fijo.
+lee de verdad y no está escuchando en el puerto fijo. `DB_SSLMODE=disable` porque la imagen
+`postgres:16-alpine` arranca sin TLS, y el perfil `prod` lo exige por defecto.
 
 ### Variables de entorno en producción
 
@@ -260,6 +267,7 @@ desarrollo.
 | `DB_PASSWORD` | **sí** | — | Contraseña |
 | `GOOGLE_CLIENT_ID` | **sí** | — | Client id de OAuth de Google. Se exige como `aud` de cada ID token. **Debe ser el mismo** que se pasó como build arg al construir la imagen, o el login falla con un token que el backend rechaza |
 | `JWT_SECRET` | **sí** | — | Clave HMAC de los access token. **Mínimo 32 bytes.** Genera una con `openssl rand -base64 48` y no reutilices la del `.env.example`: está en el repositorio y cualquiera podría firmar tokens válidos |
+| `DB_SSLMODE` | no | `require` | `sslmode` del driver JDBC de PostgreSQL. `require` cifra la conexión y **falla** si el servidor no ofrece TLS, en vez de caer a texto plano. Valores útiles: `disable`, `prefer`, `require`, `verify-full`. En `dev` y `test` el valor por defecto es `prefer`, el mismo que aplica el driver si no se indica nada |
 | `PORT` | no | `8080` | Puerto de escucha. Railway lo inyecta solo; en local no hace falta |
 | `JWT_ISSUER` | no | `https://cellier.app` | Valor del claim `iss` de los tokens que emite Cellier |
 | `DB_POOL_MAX` | no | `10` | Tamaño máximo del pool de Hikari |
@@ -270,6 +278,19 @@ desarrollo.
 
 `SERVER_PORT` **no se usa en `prod`**: ahí el puerto sale de `PORT`. Sigue funcionando en
 `dev` y en `test`.
+
+#### Deuda con nombre · `verify-full` hacia Postgres
+
+`require` cifra, pero **no autentica al servidor**: acepta cualquier certificado. Alguien que
+pudiera interceptar el tráfico entre la aplicación y Postgres podría presentar el suyo y leer
+las credenciales. `verify-full` comprueba la cadena del certificado y que el nombre del host
+coincida, y es lo que recomienda Azure para Flexible Server. No se activa todavía porque
+necesita algo más que cambiar la variable. Con la factoría por defecto, el driver busca la
+CA raíz en `~/.postgresql/root.crt`, y esa ruta no existe en la imagen. Hay dos formas de
+resolverlo: añadir `sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory` a la URL para usar
+el almacén de certificados de la JRE, o copiar la CA en la imagen. Cualquiera de las dos
+tiene que probarse contra el servidor real de Azure, porque esa CA no se puede reproducir en
+local.
 
 #### Si la plataforma es Railway
 
