@@ -198,6 +198,10 @@ API y la SPA. La plataforma de destino es [Railway](https://railway.app), que co
 el `Dockerfile` de la raíz, inyecta el puerto por `PORT` y conecta un servicio PostgreSQL
 aparte.
 
+La migración a **Azure** (Container Apps + PostgreSQL Flexible Server) está en curso: la
+infraestructura como código y el paso a paso viven en [`infra/README.md`](infra/README.md).
+Esta sección seguirá describiendo Railway hasta que Azure esté verificado.
+
 > **Antes de desplegar en Railway una versión con `DB_SSLMODE`**, añade en las variables del
 > servicio `DB_SSLMODE=prefer`. Desde esa versión el perfil `prod` exige TLS hacia Postgres
 > (`require`) y, si el Postgres de Railway no lo ofrece, la aplicación no arranca. Con
