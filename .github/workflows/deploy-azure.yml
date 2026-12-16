@@ -1,0 +1,195 @@
+# Despliegue de Cellier en Azure Container Apps.
+#
+# Se dispara cuando el workflow CI TERMINA sobre un push a main, nunca en paralelo con el:
+# si CI falla, no se despliega nada. Construye la imagen del commit que CI verifico (no la
+# punta de main en ese momento), la sube a ghcr.io etiquetada con su SHA, mueve la Container
+# App a esa imagen y comprueba que la revision nueva esta lista y que /actuator/health
+# responde 200 con status UP en la URL publica. Si algo de eso no se cumple, el job falla.
+#
+# Ojo: un workflow_run solo se ejecuta desde la rama por defecto. Este archivo no hace nada
+# hasta que esta en main, y su primera ejecucion fallara a proposito en "Comprobar la
+# configuracion de Azure" si la identidad federada aun no existe (ver infra/README.md).
+name: Deploy Azure
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+# Un despliegue a la vez y ninguno cancelado a medias: el siguiente espera en cola.
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false
+
+# Nada por defecto; cada job pide solo lo suyo.
+permissions: {}
+
+jobs:
+  imagen:
+    name: Imagen · build y push a ghcr.io
+    # conclusion == success: CI en verde. event == push: un push a main, no una PR desde
+    # una rama que casualmente se llame main.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    # El build compila el backend y Angular dentro del Dockerfile; en local son unos minutos.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      imagen: ${{ steps.nombre.outputs.imagen }}
+
+    steps:
+      # El client id se INLINA en el bundle al compilar. Vacio, el build sale en verde con
+      # una SPA que no puede iniciar sesion: se corta aqui, antes de gastar el build.
+      - name: Comprobar el secret GOOGLE_CLIENT_ID
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+        run: |
+          if [ -z "$GOOGLE_CLIENT_ID" ]; then
+            echo "::error::El secret GOOGLE_CLIENT_ID no esta definido en el repositorio."
+            exit 1
+          fi
+
+      # El commit que CI verifico, no github.sha: en un workflow_run, github.sha es la punta
+      # de main cuando arranca ESTE workflow, que puede ser un commit posterior sin verificar.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      # actionlint no tipa github.event: un nombre de campo mal escrito da una cadena vacia,
+      # el checkout de arriba caeria en la punta de main y se construiria un commit que CI no
+      # verifico, en silencio. Este paso lo convierte en un fallo.
+      - name: Nombre de la imagen (y comprobar que es el commit verificado)
+        id: nombre
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::head_sha vacio o invalido: '$SHA'."
+            exit 1
+          fi
+          actual=$(git rev-parse HEAD)
+          if [ "$actual" != "$SHA" ]; then
+            echo "::error::El checkout esta en $actual y CI verifico $SHA."
+            exit 1
+          fi
+          # ghcr.io exige minusculas y el propietario del repo es "Claptzzz".
+          echo "imagen=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/cellier:${SHA}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build y push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          # Solo el SHA. Nunca "latest": la Container App se mueve a una imagen concreta y
+          # un redespliegue del Bicep no puede cambiarla sin querer.
+          tags: ${{ steps.nombre.outputs.imagen }}
+          # NINGUN secreto como build arg: en un repo publico la procedencia (mode=max)
+          # publica los valores de los build args junto a la imagen. GOOGLE_CLIENT_ID no es
+          # secreto: viaja al navegador en el bundle.
+          build-args: |
+            GOOGLE_CLIENT_ID=${{ secrets.GOOGLE_CLIENT_ID }}
+          provenance: mode=max
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha }}
+
+  desplegar:
+    name: Azure · actualizar y verificar
+    needs: imagen
+    runs-on: ubuntu-latest
+    # Espera de la revision (hasta 7 min) + health con arranque en frio (hasta ~16 min en el
+    # peor caso de todos los reintentos agotados).
+    timeout-minutes: 30
+    # El entorno fija el subject del token OIDC (repo:<owner>/<repo>:environment:produccion),
+    # que es lo que la credencial federada de Azure acepta. Sus variables viven en el entorno.
+    environment:
+      name: produccion
+      url: ${{ steps.health.outputs.url }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      IMAGEN: ${{ needs.imagen.outputs.imagen }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      AZURE_CONTAINER_APP: ${{ vars.AZURE_CONTAINER_APP }}
+
+    steps:
+      # Sin la configuracion, falla con un mensaje claro. Nunca se salta el despliegue en
+      # silencio: un job verde que no desplego nada no se distingue de uno que si lo hizo.
+      - name: Comprobar la configuracion de Azure
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          faltan=0
+          for v in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID AZURE_RESOURCE_GROUP AZURE_CONTAINER_APP; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Falta la variable $v en el entorno 'produccion' (Settings › Environments)."
+              faltan=1
+            fi
+          done
+          if [ "$faltan" -ne 0 ]; then
+            echo "La imagen $IMAGEN ya esta en ghcr.io. Configura Azure (infra/README.md) y relanza este job."
+            exit 1
+          fi
+
+      # Los scripts de verificacion, en la misma version que el commit desplegado.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      # OIDC federado: sin secretos de larga vida. Los tres ids son identificadores, no
+      # credenciales; lo que autentica es el token de GitHub firmado para este entorno.
+      - name: Login en Azure (OIDC)
+        id: login
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Mover la Container App a la imagen nueva
+        run: |
+          az extension add --name containerapp --upgrade --yes --only-show-errors
+          az containerapp update \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --name "$AZURE_CONTAINER_APP" \
+            --image "$IMAGEN" \
+            --only-show-errors --output none
+
+      - name: Esperar a que la revision nueva este lista
+        id: revision
+        run: .github/scripts/esperar-revision.sh "$AZURE_RESOURCE_GROUP" "$AZURE_CONTAINER_APP" "$IMAGEN"
+
+      - name: Verificar /actuator/health en la URL publica
+        id: health
+        env:
+          FQDN: ${{ steps.revision.outputs.fqdn }}
+        run: |
+          echo "url=https://$FQDN" >> "$GITHUB_OUTPUT"
+          .github/scripts/verificar-health.sh "https://$FQDN"
+
+      # Solo si algo fallo despues de entrar en Azure: los logs del sistema dicen por que
+      # una revision no arranca (descarga de imagen, probes, reinicios).
+      - name: Logs del sistema y de la consola (diagnostico)
+        if: failure() && steps.login.outcome == 'success'
+        run: |
+          az containerapp logs show -g "$AZURE_RESOURCE_GROUP" -n "$AZURE_CONTAINER_APP" --type system --tail 100 || true
+          az containerapp logs show -g "$AZURE_RESOURCE_GROUP" -n "$AZURE_CONTAINER_APP" --type console --tail 100 || true
