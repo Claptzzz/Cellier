@@ -39,7 +39,7 @@ export interface RecipeStep {
 /**
  * La receta tal como se edita: nombre, descripción, raciones, minutos, ingredientes y pasos.
  * No trae disponibilidad — eso vive en {@link RecipeAvailabilityReport}, detrás de su propio
- * endpoint, igual que en el backend (docs/reglas-recetas.md R8).
+ * endpoint, igual que en el backend (docs/reglas-recetas.md RC8).
  */
 export interface RecipeDetail {
   readonly id: string;

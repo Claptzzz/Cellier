@@ -4,7 +4,7 @@ Referencia escrita. La referencia visual viva es `/dev/ui`, que sólo existe en 
 
 ## Tokens
 
-**Once tokens semánticos**, no diez. `--border` se desdobló en dos tras medir los contrastes:
+**Doce tokens semánticos, más cuatro fondos de estado.** `--border` se desdobló en dos tras medir los contrastes:
 WCAG 1.4.11 sólo exige 3:1 al borde que es el **único indicador** de un control. La hairline
 que separa filas puede y debe ser mucho más tenue que el contorno de un `Input`; con un solo
 token había que elegir entre una hairline demasiado marcada o un contorno de campo que no
@@ -29,8 +29,17 @@ cumple. Son dos trabajos distintos y necesitan dos valores.
 0.11 de incumplir AA. Un token al borde del umbral es un token que fallará en cuanto alguien
 lo ponga sobre `--surface-sunken`.
 
-Los tokens `*-weak` (`--accent-weak`, `--ok-weak`, `--warn-weak`, `--danger-weak`) son fondos
-de estado, no colores de texto, y por eso no llevan requisito de contraste propio.
+### Fondos de estado
+
+Los cuatro tokens `*-weak` son fondos de estado, no colores de texto, y por eso no llevan
+requisito de contraste propio. Valores de `frontend/src/styles.scss`:
+
+| Token | Claro | Oscuro | Uso |
+|---|---|---|---|
+| `--accent-weak` | `#E3EDF9` | `#15293C` | fondo de estado activo / selección |
+| `--ok-weak` | `#E1EFE7` | `#142C1F` | fondo de estado `ok` |
+| `--warn-weak` | `#F6EBD8` | `#2E2410` | fondo de estado `warn` |
+| `--danger-weak` | `#F8E4E1` | `#331917` | fondo de estado `danger` |
 
 ## Por qué el acento es azul
 
@@ -276,10 +285,13 @@ Espaciado base 4px: `4 · 8 · 12 · 16 · 24 · 32 · 48 · 64`.
 
 | Radio | Valor | Aplica a |
 |---|---|---|
-| `--radius-sm` | 6px | Input, Select, Badge, IconButton |
+| `--radius-sm` | 6px | Input, Select, IconButton |
 | `--radius-md` | 10px | Button, QuantityStepper, fila de inventario |
 | `--radius-lg` | 16px | Card, Dialog, BottomSheet |
 | pill | 999px | Sólo chip de hogar y Badge |
+
+El Badge es píldora (`rounded-full` en `badge.ts`). Una versión anterior de esta tabla lo
+listaba también en `--radius-sm`; no lo está.
 
 Elevación con **modelo de estante**: en una despensa nada flota, todo se apoya. El nivel 1 es
 un canto duro de 1px hacia abajo, no una sombra ambiental. En tema oscuro la sombra no se lee,

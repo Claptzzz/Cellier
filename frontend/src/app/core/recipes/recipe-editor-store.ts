@@ -243,7 +243,7 @@ export class RecipeEditorStore {
    * Mueve un paso de una posición a otra. Un solo método para las dos vías de reordenar
    * —arrastrar y los botones subir/bajar— porque las dos acaban siendo el mismo cambio: un
    * elemento que cambia de índice. Los números de paso los pone el servidor al guardar
-   * (R5 en reglas-recetas.md); aquí sólo importa el orden del array.
+   * (RC5 en reglas-recetas.md); aquí sólo importa el orden del array.
    */
   moveStep(fromIndex: number, toIndex: number): void {
     if (fromIndex === toIndex) {

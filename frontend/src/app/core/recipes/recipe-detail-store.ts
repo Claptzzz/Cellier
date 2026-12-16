@@ -15,7 +15,7 @@ export interface DecrementLine {
 
 /**
  * Una receta en su pantalla de detalle: la estructura —`GET /{id}`— y la disponibilidad
- * —`GET /{id}/availability`— cargadas a la vez, tal como el backend las separa (R8 en
+ * —`GET /{id}/availability`— cargadas a la vez, tal como el backend las separa (RC8 en
  * docs/reglas-recetas.md). Las dos hacen falta aquí: la primera trae los pasos, la segunda
  * cuánto hay de cada ingrediente.
  *
