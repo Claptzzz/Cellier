@@ -32,7 +32,7 @@ repositorio:
 # Plugin oficial de Expo
 claude plugin install expo@claude-plugins-official --scope project
 
-# react-native-best-practices, impeccable y las demás skills de terceros,
+# react-native-best-practices, impeccable y web-design-guidelines (esta última es de la web),
 # en la versión fijada en skills-lock.json
 npx skills install -a claude-code
 ```

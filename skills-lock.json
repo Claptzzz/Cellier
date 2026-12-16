@@ -7,13 +7,6 @@
       "source": "pbakaus/impeccable",
       "sourceType": "github"
     },
-    "playwright-cli": {
-      "commit": "d959ce0253a77c2d3762a7d723991c27b42911b4",
-      "computedHash": "96f6387ae279535deef88f8cb397c60b5bc4a3902c7f987e1b44920f746cd277",
-      "skillPath": "skills/playwright-cli/SKILL.md",
-      "source": "microsoft/playwright-cli",
-      "sourceType": "github"
-    },
     "react-native-best-practices": {
       "commit": "59e9d17446a248b21d86f078fcd0bd2d36db1ca4",
       "computedHash": "03a527a04426ca72763396170997a51d6d07600100a549f09915a6b4e8dc10c1",
