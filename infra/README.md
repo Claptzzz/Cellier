@@ -20,6 +20,13 @@ confirmación (regla 21 de `CLAUDE.md`).
 Lo que **no** se activa, porque saldría del gratuito: autocrecimiento del almacenamiento,
 alta disponibilidad, backup geo-redundante y perfiles dedicados de Container Apps.
 
+> **Estado: el despliegue es manual.** La infraestructura está desplegada y la app corre,
+> pero la identidad con la que GitHub Actions entra en Azure no se puede crear: el tenant
+> de Entra de la universidad superó su cupo de objetos de directorio. Cada push a `main`
+> con CI en verde sube la imagen a `ghcr.io` y deja en el resumen del workflow el comando
+> para desplegarla con [`infra/desplegar.sh`](desplegar.sh). Ver
+> [Despliegue manual](#despliegue-manual-el-tenant-no-deja-crear-la-identidad).
+
 ## Orden del primer despliegue
 
 El Bicep necesita una imagen que ya exista en `ghcr.io`, y esa imagen la construye el
@@ -28,21 +35,23 @@ workflow de despliegue. Por eso el primer despliegue sigue este orden:
 1. [Preparar la suscripción](#1-preparar-la-suscripción) (una vez).
 2. [Validar el Bicep sin desplegar](#2-validar-sin-desplegar).
 3. Mergear el workflow de despliegue (`.github/workflows/deploy-azure.yml`) en `main`. Su
-   primera ejecución sube la imagen a `ghcr.io/claptzzz/cellier:<sha>` y falla **a
-   propósito** en el paso *Comprobar la configuracion de Azure*, porque la identidad
-   todavía no existe. El mensaje dice qué variables faltan e imprime la imagen subida.
+   primera ejecución sube la imagen a `ghcr.io/claptzzz/cellier:<sha>`. Como la variable
+   `AZURE_OIDC_ENABLED` no está definida, no toca Azure: el job *despliegue manual
+   pendiente* deja la imagen y el comando para desplegarla en el resumen de la ejecución.
 4. [Hacer público el paquete de ghcr.io](#hacer-público-el-paquete-de-ghcrio).
 5. [Crear el grupo de recursos y desplegar](#3-crear-el-grupo-de-recursos-y-desplegar) con
    esa imagen, por SHA.
 6. [Crear la identidad federada](#identidad-federada-para-github-actions) y
    [configurar el entorno de GitHub](#entorno-produccion-y-variables-de-github).
-7. En la ejecución fallida, **Re-run failed jobs**: solo se repite `desplegar`, con la misma
-   imagen. Ese es el primer despliegue verificado.
-8. [Autorizar el origen nuevo en Google](#5-google-cloud-console-el-origen-nuevo).
-9. Opcional: [migrar los datos desde Railway](#6-opcional-migrar-los-datos-desde-railway).
-10. [Apagar Railway](#7-apagar-railway).
+   **Hoy está bloqueado**: ver
+   [Despliegue manual](#despliegue-manual-el-tenant-no-deja-crear-la-identidad). Mientras
+   tanto, cada despliegue se hace con `./infra/desplegar.sh <sha>`.
+7. [Autorizar el origen nuevo en Google](#5-google-cloud-console-el-origen-nuevo).
+8. Opcional: [migrar los datos desde Railway](#6-opcional-migrar-los-datos-desde-railway).
+9. [Apagar Railway](#7-apagar-railway).
 
-Desde ahí, cada push a `main` con CI en verde despliega solo.
+Con la identidad y `AZURE_OIDC_ENABLED=true`, cada push a `main` con CI en verde despliega
+solo. Sin ellas, cada push deja la imagen en `ghcr.io` y el comando en el resumen.
 
 ## 1. Preparar la suscripción
 
@@ -137,8 +146,8 @@ Google.
 
 Hay dos trampas:
 
-- **La imagen.** Después del primer despliegue, la imagen la cambia el workflow, no el
-  Bicep. Si vuelves a desplegar el Bicep con una imagen vieja, la app vuelve a esa imagen.
+- **La imagen.** Después del primer despliegue, la imagen la cambia el despliegue
+  (`infra/desplegar.sh`, o el workflow si hay identidad), no el Bicep. Si vuelves a desplegar el Bicep con una imagen vieja, la app vuelve a esa imagen.
   Pásale la que está corriendo:
 
   ```bash
@@ -283,7 +292,9 @@ crea aquí. Para subir el tope: `--parameters logDailyCapGb=0.15`. 0,16 GB/día 
 ## Despliegue continuo: GitHub Actions
 
 `.github/workflows/deploy-azure.yml` se dispara cuando **termina** el workflow `CI` sobre un
-push a `main`, y solo si terminó en verde. No corre en paralelo con CI. Tiene dos jobs:
+push a `main`, y solo si terminó en verde. No corre en paralelo con CI. Tiene tres jobs;
+tras `imagen` corre **exactamente uno** de los otros dos, según la variable de repositorio
+`AZURE_OIDC_ENABLED`:
 
 1. **`imagen`**:
    - Hace checkout del commit exacto que verificó CI (`workflow_run.head_sha`). Usar
@@ -294,7 +305,9 @@ push a `main`, y solo si terminó en verde. No corre en paralelo con CI. Tiene d
      en silencio. Con esa comprobación falla.
    - Construye con el `Dockerfile` y sube `ghcr.io/claptzzz/cellier:<sha>`. **Nunca**
      `latest`.
-2. **`desplegar`**, en el entorno `produccion`:
+2. **`desplegar`**, en el entorno `produccion`, solo si `AZURE_OIDC_ENABLED` vale `true`
+   (sin distinguir mayúsculas). **Hoy está desactivado**: ver
+   [Despliegue manual](#despliegue-manual-el-tenant-no-deja-crear-la-identidad).
    - Inicia sesión en Azure por OIDC.
    - Ejecuta `az containerapp update --image <sha>`.
    - [`esperar-revision.sh`](../.github/scripts/esperar-revision.sh) exige que la última
@@ -303,16 +316,34 @@ push a `main`, y solo si terminó en verde. No corre en paralelo con CI. Tiene d
      `"status":"UP"` en `https://<fqdn>/actuator/health`. Reintenta porque, con escala a
      cero, la primera petición espera el arranque en frío.
    - Si algo falla después del login, vuelca los logs del sistema y de la consola.
+3. **`despliegue-manual`**, cuando `AZURE_OIDC_ENABLED` no vale `true` (vacía o con
+   cualquier otro valor). No toca Azure ni tiene permisos. Deja una anotación de aviso
+   *Despliegue manual pendiente* en la ejecución y escribe en el resumen del job la imagen,
+   el motivo (variable sin definir, o el valor que tiene) y el comando exacto:
+   `./infra/desplegar.sh <sha>`. Si no tiene SHA o la imagen no es de ese SHA, falla.
 
-Si falta configuración, el job **falla** con el nombre de lo que falta. No se salta nunca:
-un job verde que no desplegó nada no se distingue de uno que sí lo hizo.
+Con `AZURE_OIDC_ENABLED=true` y configuración incompleta, `desplegar` **falla** con el
+nombre de lo que falta. El despliegue nunca se omite en silencio: un workflow verde que no
+desplegó nada solo es aceptable si dice, donde se mira, que no lo hizo y cómo hacerlo.
+Termina en verde con aviso, no en rojo, porque la imagen está bien y un rojo en cada push a
+`main` acostumbra a ignorar el rojo.
 
 **Probado.** Los dos scripts y el guardia del SHA se ejercitaron en local con casos que
 tienen que pasar y casos que tienen que fallar:
 
-- **`esperar-revision.sh`**, con un `az` falso: lista, lista al tercer intento, otra imagen,
-  revisión fallida, nunca lista y sin revisión. Seis de seis como se esperaba. Una copia sin
-  la comprobación de imagen deja pasar "otra imagen", y el arnés lo marca.
+- **`esperar-revision.sh`**. La primera versión esperaba a que `latestReadyRevisionName`
+  igualara a `latestRevisionName`, y la probé con un `az` falso que **devolvía** ese campo.
+  La Container App real no lo devuelve: ni con la API 2024-03-01, ni con 2025-01-01, ni con
+  2026-07-01, tampoco con la revisión `Running` y `Healthy` sirviendo 200. El script habría
+  esperado siempre. El falso codificaba la suposición, no la respuesta de Azure. Ahora
+  mira la propia revisión: `Provisioned`, activa, con el 100 % del tráfico y en `Running`
+  o `ScaledToZero`. Si el campo aparece, también lo acepta.
+  - Se probó con un `az` falso que devuelve la forma real: doce casos, entre ellos los dos
+    estados reales leídos el 2026-12-16 (`ScaledToZero`/`None` y `Running`/`Healthy`).
+  - El script **original** falla en esos dos, que es el bug reproducido. Las copias sin la
+    comprobación de tráfico, sin la de revisión activa o que aceptan cualquier estado las
+    caza su caso.
+  - La comprobación de imagen se mantiene: "otra imagen" sigue fallando.
 - **`verificar-health.sh`**, contra la imagen real con los límites de Azure (`--cpus 0.5
   --memory 1g`) y un Postgres con TLS obligatorio. Espera el arranque y pasa. Falla con la
   base caída (503 `DOWN`), sin servidor y con un 200 cuyo cuerpo dice `DOWN`.
@@ -368,6 +399,10 @@ arg**; el workflow lo dice junto al paso. Hoy el único es `GOOGLE_CLIENT_ID`.
    ```
 
 ### Identidad federada para GitHub Actions
+
+> **Hoy no se puede crear** (`The directory object quota limit for the Tenant has been
+> exceeded`). Ver [Despliegue manual](#despliegue-manual-el-tenant-no-deja-crear-la-identidad).
+> Los pasos siguen aquí para cuando se pueda.
 
 Es una **identidad administrada asignada por el usuario**, no un *app registration*: en
 suscripciones de estudiante el tenant puede no dejar registrar aplicaciones, y la identidad
@@ -434,9 +469,145 @@ gh variable set AZURE_RESOURCE_GROUP  --env produccion --body rg-cellier
 gh variable set AZURE_CONTAINER_APP   --env produccion --body cellier
 ```
 
+Y la que enciende el job `desplegar`, que es de **repositorio**, no del entorno: el `if` de
+un job se evalúa antes de entrar en el entorno y no ve sus variables.
+
+```bash
+gh variable set AZURE_OIDC_ENABLED --body true
+```
+
 **Secretos:** solo `GOOGLE_CLIENT_ID`, que ya existe en el repo porque lo usa CI. Tiene que
 ser el mismo valor que el parámetro `googleClientId` del Bicep. El workflow no necesita
 ningún otro secreto: el registro usa el `GITHUB_TOKEN` del propio job y Azure usa OIDC.
+
+## Despliegue manual: el tenant no deja crear la identidad
+
+### El bloqueo
+
+La suscripción Azure for Students vive en el directorio de Entra de la universidad. Al
+crear la identidad administrada (`az identity create`, primer comando de
+[Identidad federada](#identidad-federada-para-github-actions)), Azure responde:
+
+```
+The directory object quota limit for the Tenant has been exceeded
+```
+
+El mensaje dice **Tenant**: el que está lleno es el cupo del directorio entero, no el de
+esta cuenta. Según *Microsoft Entra service limits and restrictions* (Microsoft Learn), ese
+cupo es de 50 000 objetos en un tenant Free y de 300 000 con un dominio verificado, y "to
+go beyond the default quota, you must contact Microsoft Support". Eso solo lo puede pedir
+un administrador del tenant. La misma página fija un límite aparte de 250 objetos por
+usuario no administrador. Es otro límite, y no es el que salta aquí.
+
+### Por qué no sirven las alternativas
+
+La página de límites dice que se aplican a "all directory objects in a given Microsoft
+Entra tenant, including users, groups, applications, and service principals". Todas las
+formas de dar a GitHub una identidad propia en Azure crean al menos uno de esos objetos:
+
+| Alternativa | Qué crea en el directorio |
+|---|---|
+| Identidad administrada asignada por el usuario (la elegida) | Un service principal: "A service principal of a special type is created in Microsoft Entra ID for the identity" (*What are managed identities for Azure resources?*) |
+| App registration con credencial federada | Un objeto de aplicación y su service principal |
+| Service principal con secreto (`az ad sp create-for-rbac`) | Lo mismo, y además un secreto de larga vida en GitHub |
+
+Las tres chocan con el mismo cupo y fallarían con el mismo error. No se han intentado.
+
+Lo que no crea objetos, que es guardar en GitHub la sesión de una cuenta personal, se
+descarta: sería un secreto de larga vida con acceso a todo lo que esa cuenta puede tocar.
+
+**Nada más depende de la identidad.** El Bicep no declara `identity` en ningún recurso. La
+Container App descarga la imagen de `ghcr.io` sin credenciales y lleva los secretos en
+línea, sin Key Vault. Postgres autentica por contraseña (`activeDirectoryAuth: Disabled`) y
+Log Analytics recibe los logs con la clave compartida. Lo único que usa la identidad es el
+job `desplegar`.
+
+### Desplegar a mano: `infra/desplegar.sh`
+
+Hace lo mismo que el job `desplegar`, con la sesión de `az` de quien lo ejecuta:
+
+1. Elige el commit: el que se le pasa, o la punta de `main` en el remoto (`git ls-remote
+   origin`, no la copia local de `origin/main`, que puede estar atrasada).
+2. Comprueba que `ghcr.io/claptzzz/cellier:<sha>` existe y se descarga **sin
+   credenciales**, igual que la descarga Azure. Si no existe, el job `imagen` no la subió, y
+   ese job solo corre tras CI en verde en `main`: es la garantía de que se despliega un
+   commit verificado. Distingue entre imagen inexistente (404) y paquete privado o
+   inexistente (el registro niega el token anónimo).
+3. Comprueba la sesión de `az` e imprime la suscripción y la imagen que corre ahora.
+4. `az containerapp update --image`, y después los mismos scripts que el workflow:
+   [`esperar-revision.sh`](../.github/scripts/esperar-revision.sh) y
+   [`verificar-health.sh`](../.github/scripts/verificar-health.sh). Si algo falla después
+   de tocar Azure, vuelca los logs del sistema y de la consola.
+
+Sale con 0 solo si la revisión nueva está lista con esa imagen y `/actuator/health`
+responde 200 con `"status":"UP"`. No hace falta la extensión `containerapp` de `az`:
+`az containerapp update` ya viene en el núcleo de la CLI (comprobado con azure-cli 2.90).
+Necesita `jq`, `curl` y `git`.
+
+**Desde bash**, en la raíz del repo:
+
+```bash
+az login                                  # una vez
+./infra/desplegar.sh                      # la punta de main en origin
+./infra/desplegar.sh 79a28da              # un commit concreto, SHA completo o abreviado
+./infra/desplegar.sh <sha anterior>       # volver atrás: cada imagen sigue en ghcr.io
+```
+
+**Desde fish** se llama igual. El script lleva `#!/usr/bin/env bash` y fish lo ejecuta con
+bash; no lo cargues con `source`. Lo que cambia es la sintaxis de alrededor:
+
+```fish
+./infra/desplegar.sh (git rev-parse origin/main)       # sustitución de comandos de fish
+INTENTOS=10 ./infra/desplegar.sh                        # VAR=valor delante, desde fish 3.1
+env AZURE_CONTAINER_APP=otra ./infra/desplegar.sh <sha> # equivalente con env
+bash infra/desplegar.sh <sha>                           # si se perdió el bit de ejecución
+```
+
+Variables opcionales: `AZURE_RESOURCE_GROUP` (`rg-cellier`), `AZURE_CONTAINER_APP`
+(`cellier`), `IMAGEN_REPO` (`ghcr.io/claptzzz/cellier`), y las de los dos scripts de
+verificación (`ESPERA_MAX_S`, `INTENTOS`, `TIMEOUT_S`...).
+
+**Probado** con un `az` falso que registra cada llamada, en diez casos. En los cinco
+primeros se exige que **no haya ninguna llamada a `az`**: dos argumentos, un nombre de rama
+en vez de SHA, un SHA corto que no está en el repo, una imagen inexistente y un paquete sin
+acceso anónimo. Luego: sin sesión (exige que no se llame a `update`), `update` que falla,
+revisión con otra imagen y health que no responde. En estos tres últimos se exigen los
+logs de diagnóstico. El décimo es un SHA corto real que llega hasta el health. El arnés se
+falsificó con tres copias rotas del script: una deja pasar el 404, otra ignora el fallo de
+la revisión y otra no vuelca los logs. Cada copia la detectó justo el caso que vigila esa
+protección. Las llamadas desde fish 4.9 se probaron igual.
+
+**Ejecutado contra Azure** el 2026-12-16 con `./infra/desplegar.sh 79a28da`: salió con 0
+en 20 s, con la revisión `Provisioned`, `Running` y `Healthy` y `/actuator/health` en 200
+`UP`. La app ya corría esa imagen, así que **no hubo cambio de revisión**. El primer
+despliegue que cambie de imagen es el de la siguiente imagen de `main`. Antes, desde escala
+a cero, el primer `/actuator/health` tardó 46 s (una sola medición).
+
+### Reactivar el despliegue automático
+
+Hay dos caminos. Ninguno se ha intentado:
+
+- **Pedir cupo a TI de la universidad.** Un administrador del tenant puede liberar objetos
+  del directorio o pedir a Microsoft Support que amplíe el cupo. Desde una cuenta de
+  estudiante no se puede hacer ninguna de las dos cosas.
+- **Mover la suscripción a un directorio propio.** Lo que dice Microsoft Learn
+  (*Transfer an Azure subscription to a different Microsoft Entra directory* y
+  *Associate or add an Azure subscription to your Microsoft Entra tenant*):
+  - Hace falta el rol Owner de la suscripción asignado directamente, sin grupo, sin
+    condiciones y sin PIM, y una cuenta en los dos directorios.
+  - Todas las asignaciones de rol de Azure se borran **permanentemente** y no se trasladan.
+  - Las identidades administradas existentes se rompen. Aquí no hay ninguna.
+  - La página excluye las suscripciones CSP y "Azure for Students Starter
+    (MS-AZR-0144P)". No menciona Azure for Students en general: hay que mirar el *Offer
+    ID* de la suscripción en el portal antes de intentarlo.
+
+Cuando la identidad exista:
+
+1. Sigue [Identidad federada](#identidad-federada-para-github-actions) y
+   [Entorno `produccion`](#entorno-produccion-y-variables-de-github).
+2. `gh variable set AZURE_OIDC_ENABLED --body true`.
+3. El siguiente push a `main` con CI en verde despliega solo, y `despliegue-manual` deja de
+   correr. `infra/desplegar.sh` sigue sirviendo para volver a una imagen anterior.
 
 ## 5. Google Cloud Console: el origen nuevo
 
