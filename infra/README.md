@@ -27,17 +27,22 @@ workflow de despliegue. Por eso el primer despliegue sigue este orden:
 
 1. [Preparar la suscripción](#1-preparar-la-suscripción) (una vez).
 2. [Validar el Bicep sin desplegar](#2-validar-sin-desplegar).
-3. Mergear el workflow de despliegue en `main`. Su primera ejecución sube la imagen a
-   `ghcr.io/claptzzz/cellier:<sha>` y falla **a propósito** en el paso de Azure, porque la
-   identidad todavía no existe. La identidad federada y las variables de GitHub se
-   documentan junto con ese workflow.
-4. [Crear el grupo de recursos y desplegar](#3-crear-el-grupo-de-recursos-y-desplegar) con
-   esa imagen.
-5. Configurar la identidad federada y relanzar el job fallido: ese es el primer despliegue
-   verificado.
-6. [Autorizar el origen nuevo en Google](#5-google-cloud-console-el-origen-nuevo).
-7. Opcional: [migrar los datos desde Railway](#6-opcional-migrar-los-datos-desde-railway).
-8. [Apagar Railway](#7-apagar-railway).
+3. Mergear el workflow de despliegue (`.github/workflows/deploy-azure.yml`) en `main`. Su
+   primera ejecución sube la imagen a `ghcr.io/claptzzz/cellier:<sha>` y falla **a
+   propósito** en el paso *Comprobar la configuracion de Azure*, porque la identidad
+   todavía no existe. El mensaje dice qué variables faltan e imprime la imagen subida.
+4. [Hacer público el paquete de ghcr.io](#hacer-público-el-paquete-de-ghcrio).
+5. [Crear el grupo de recursos y desplegar](#3-crear-el-grupo-de-recursos-y-desplegar) con
+   esa imagen, por SHA.
+6. [Crear la identidad federada](#identidad-federada-para-github-actions) y
+   [configurar el entorno de GitHub](#entorno-produccion-y-variables-de-github).
+7. En la ejecución fallida, **Re-run failed jobs**: solo se repite `desplegar`, con la misma
+   imagen. Ese es el primer despliegue verificado.
+8. [Autorizar el origen nuevo en Google](#5-google-cloud-console-el-origen-nuevo).
+9. Opcional: [migrar los datos desde Railway](#6-opcional-migrar-los-datos-desde-railway).
+10. [Apagar Railway](#7-apagar-railway).
+
+Desde ahí, cada push a `main` con CI en verde despliega solo.
 
 ## 1. Preparar la suscripción
 
@@ -103,7 +108,7 @@ cada redespliegue del Bicep y en la migración de datos.
 export DB_PASSWORD="$(openssl rand -base64 32)"   # contraseña del admin de Postgres
 export JWT_SECRET="$(openssl rand -base64 48)"    # clave HMAC de los access token
 export GOOGLE_CLIENT_ID="<el mismo client id que el secret GOOGLE_CLIENT_ID del repo>"
-export IMAGEN="ghcr.io/claptzzz/cellier:<sha del commit que subió el workflow>"
+export IMAGEN="ghcr.io/claptzzz/cellier:<sha del commit que subió el workflow>"   # lo imprime el job fallido
 ```
 
 `GOOGLE_CLIENT_ID` tiene que ser **el mismo** que se inlinó en el bundle al construir la
@@ -274,6 +279,164 @@ en el primer arranque, `Successfully applied 6 migrations`.
 `_LogOperation | where Category =~ "Ingestion" | where Detail contains "OverQuota"`. No se
 crea aquí. Para subir el tope: `--parameters logDailyCapGb=0.15`. 0,16 GB/día ya suma unos
 5 GB al mes.
+
+## Despliegue continuo: GitHub Actions
+
+`.github/workflows/deploy-azure.yml` se dispara cuando **termina** el workflow `CI` sobre un
+push a `main`, y solo si terminó en verde. No corre en paralelo con CI. Tiene dos jobs:
+
+1. **`imagen`**:
+   - Hace checkout del commit exacto que verificó CI (`workflow_run.head_sha`). Usar
+     `github.sha` sería un error: es la punta de `main` en ese momento, que puede ser un
+     commit posterior sin verificar.
+   - Comprueba que el checkout está en ese SHA. `actionlint` no tipa `github.event`, así
+     que un campo mal escrito daría una cadena vacía y se construiría la punta de `main`
+     en silencio. Con esa comprobación falla.
+   - Construye con el `Dockerfile` y sube `ghcr.io/claptzzz/cellier:<sha>`. **Nunca**
+     `latest`.
+2. **`desplegar`**, en el entorno `produccion`:
+   - Inicia sesión en Azure por OIDC.
+   - Ejecuta `az containerapp update --image <sha>`.
+   - [`esperar-revision.sh`](../.github/scripts/esperar-revision.sh) exige que la última
+     revisión esté lista **y** lleve esa imagen.
+   - [`verificar-health.sh`](../.github/scripts/verificar-health.sh) exige 200 con
+     `"status":"UP"` en `https://<fqdn>/actuator/health`. Reintenta porque, con escala a
+     cero, la primera petición espera el arranque en frío.
+   - Si algo falla después del login, vuelca los logs del sistema y de la consola.
+
+Si falta configuración, el job **falla** con el nombre de lo que falta. No se salta nunca:
+un job verde que no desplegó nada no se distingue de uno que sí lo hizo.
+
+**Probado.** Los dos scripts y el guardia del SHA se ejercitaron en local con casos que
+tienen que pasar y casos que tienen que fallar:
+
+- **`esperar-revision.sh`**, con un `az` falso: lista, lista al tercer intento, otra imagen,
+  revisión fallida, nunca lista y sin revisión. Seis de seis como se esperaba. Una copia sin
+  la comprobación de imagen deja pasar "otra imagen", y el arnés lo marca.
+- **`verificar-health.sh`**, contra la imagen real con los límites de Azure (`--cpus 0.5
+  --memory 1g`) y un Postgres con TLS obligatorio. Espera el arranque y pasa. Falla con la
+  base caída (503 `DOWN`), sin servidor y con un 200 cuyo cuerpo dice `DOWN`.
+- **El guardia del SHA**: falla con un SHA vacío y con un checkout en otro commit.
+
+**Dato para el arranque en frío.** Con 0,5 vCPU y 1 GiB, Spring tarda unos **27 s** en
+arrancar (`Started CellierApplication in 26.603 seconds`); sin límites, unos 5 s. El
+arranque en frío en Azure suma a eso la descarga de la imagen y la cadencia de 10 s de la
+startup probe.
+
+### Hacer público el paquete de ghcr.io
+
+La Container App descarga la imagen sin credenciales, así que el paquete tiene que ser
+público. Si fuera privado, haría falta un token de lectura guardado en Azure: un secreto
+de larga vida, justo lo que el OIDC evita.
+
+**Comprobado que la imagen no lleva secretos.** Sobre la imagen construida con este
+`Dockerfile` y el client id real:
+
+- **`docker history --no-trunc` y la configuración de la imagen.** Las capas publicadas son
+  solo las de la etapa de ejecución: la base de Temurin, el usuario `cellier`,
+  `JAVA_TOOL_OPTIONS` y `/app/cellier.jar`. El build arg `GOOGLE_CLIENT_ID` y su `ENV` solo
+  existen en la etapa de compilación, que no se publica.
+- **Sistema de archivos final exportado y JAR descomprimido.** No hay `.env`, `.pem`,
+  `.key`, almacenes de claves, `.npmrc`, `settings.xml`, `environment*.ts`, claves privadas
+  en contenido (fuera de los almacenes de CA del sistema) ni tokens con formato conocido
+  (`ghp_`, `github_pat_`, `AKIA`, `xox`).
+- **Búsqueda literal de los valores reales de `DB_PASSWORD` y `JWT_SECRET`** del `.env`
+  local: no aparecen.
+- **Control positivo:** el client id de Google **sí** aparece, y solo en
+  `BOOT-INF/classes/static/main-*.js`. Es público por diseño. Un escáner que no lo
+  encontrara no estaría mirando dentro del JAR.
+- **El escáner se falsificó** con una imagen trampa (un `.env`, una clave privada y un token
+  `ghp_` plantados) y detectó los tres.
+
+Lo que sí va dentro y no es secreto: `application.yml` con los valores por defecto de
+`dev`, entre ellos el secreto JWT de desarrollo. Ese archivo ya es público en el repo, y el
+perfil `prod` no tiene valor por defecto para `JWT_SECRET`.
+
+**Procedencia.** En un repo público, `build-push-action` adjunta procedencia `mode=max`,
+que publica los valores de los build args. Por eso **ningún secreto puede viajar como build
+arg**; el workflow lo dice junto al paso. Hoy el único es `GOOGLE_CLIENT_ID`.
+
+**Cómo hacerlo**, después de la primera ejecución del workflow (antes el paquete no existe):
+
+1. `https://github.com/users/Claptzzz/packages/container/package/cellier` › *Package
+   settings*.
+2. *Danger Zone › Change visibility › Public*.
+3. Comprueba que se descarga sin sesión, con una configuración de Docker vacía:
+
+   ```bash
+   DOCKER_CONFIG=$(mktemp -d) docker manifest inspect ghcr.io/claptzzz/cellier:<sha> > /dev/null && echo público
+   ```
+
+### Identidad federada para GitHub Actions
+
+Es una **identidad administrada asignada por el usuario**, no un *app registration*: en
+suscripciones de estudiante el tenant puede no dejar registrar aplicaciones, y la identidad
+administrada solo necesita permisos sobre la suscripción. No hay ningún secreto: Azure
+acepta el token OIDC que GitHub firma para el entorno `produccion` de este repo.
+
+```bash
+RG=rg-cellier
+ID=id-cellier-github
+
+az identity create --resource-group "$RG" --name "$ID" --location brazilsouth
+
+az identity federated-credential create \
+  --resource-group "$RG" --identity-name "$ID" --name github-produccion \
+  --issuer https://token.actions.githubusercontent.com \
+  --subject repo:Claptzzz/Cellier:environment:produccion \
+  --audiences api://AzureADTokenExchange
+
+az role assignment create \
+  --assignee-object-id "$(az identity show -g "$RG" -n "$ID" --query principalId -o tsv)" \
+  --assignee-principal-type ServicePrincipal \
+  --role Contributor \
+  --scope "$(az group show -n "$RG" --query id -o tsv)"
+```
+
+- **El `subject` distingue mayúsculas.** Tiene que ser exactamente
+  `repo:Claptzzz/Cellier:environment:produccion`.
+- **`Contributor` sobre el grupo de recursos.** Puede actualizar la Container App, y también
+  modificar o borrar cualquier cosa del grupo, la base incluida. Restringirlo a la
+  Container App es más seguro, pero no está comprobado que `az containerapp update` funcione
+  con ese alcance.
+- **La asignación de rol tarda unos minutos en propagarse.** Si `azure/login` falla con
+  "No subscriptions found", espera y relanza.
+
+Valores para GitHub:
+
+```bash
+az identity show -g "$RG" -n "$ID" --query clientId -o tsv     # AZURE_CLIENT_ID
+az account show --query tenantId -o tsv                        # AZURE_TENANT_ID
+az account show --query id -o tsv                              # AZURE_SUBSCRIPTION_ID
+```
+
+### Entorno `produccion` y variables de GitHub
+
+El subject del token, `environment:produccion`, no incluye la rama. Por eso el entorno se
+restringe a `main`: si no, un workflow en otra rama que declarase `environment: produccion`
+también obtendría acceso a Azure.
+
+```bash
+gh api -X PUT repos/Claptzzz/Cellier/environments/produccion \
+  -F 'deployment_branch_policy[protected_branches]=false' \
+  -F 'deployment_branch_policy[custom_branch_policies]=true'
+gh api -X POST repos/Claptzzz/Cellier/environments/produccion/deployment-branch-policies \
+  -f name=main -f type=branch
+```
+
+Variables del **entorno** `produccion`. No son secretos: son identificadores.
+
+```bash
+gh variable set AZURE_CLIENT_ID       --env produccion --body "<clientId de la identidad>"
+gh variable set AZURE_TENANT_ID       --env produccion --body "<tenantId>"
+gh variable set AZURE_SUBSCRIPTION_ID --env produccion --body "<id de la suscripción>"
+gh variable set AZURE_RESOURCE_GROUP  --env produccion --body rg-cellier
+gh variable set AZURE_CONTAINER_APP   --env produccion --body cellier
+```
+
+**Secretos:** solo `GOOGLE_CLIENT_ID`, que ya existe en el repo porque lo usa CI. Tiene que
+ser el mismo valor que el parámetro `googleClientId` del Bicep. El workflow no necesita
+ningún otro secreto: el registro usa el `GITHUB_TOKEN` del propio job y Azure usa OIDC.
 
 ## 5. Google Cloud Console: el origen nuevo
 
