@@ -3,9 +3,19 @@
 #
 #   esperar-revision.sh <grupo> <container-app> <imagen-esperada>
 #
-# Sale con 0 solo si latestReadyRevisionName == latestRevisionName y la plantilla lleva
-# exactamente <imagen-esperada>. Sale con 1 si la imagen no es la esperada, si la revision
-# fallo o si se agota el tiempo. Nunca da por buena una revision que no ha comprobado.
+# Sale con 0 solo si la plantilla lleva exactamente <imagen-esperada> y la ultima revision
+# esta lista. Lista = latestReadyRevisionName == latestRevisionName o, si Azure no devuelve
+# ese campo, la propia revision: aprovisionada (Provisioned), activa, con el 100 % del
+# trafico y ejecutandose o escalada a cero (Running o ScaledToZero). Sale con 1 si la imagen
+# no es la esperada, si la revision fallo o si se agota el tiempo. Nunca da por buena una
+# revision que no ha comprobado.
+#
+# Por que no basta latestReadyRevisionName: la Container App de rg-cellier NO lo devuelve
+# (ni con la API 2024-03-01, ni con 2025-01-01, ni con 2026-07-01), tampoco con la revision
+# Running y Healthy sirviendo 200. Comprobado el 2026-12-16. Esperarlo era esperar siempre.
+#
+# Que arranca de verdad lo prueba despues verificar-health.sh: con escala a cero, la revision
+# puede quedar lista sin ninguna replica, y una replica que cae al arrancar se ve alli.
 #
 # Variables opcionales: ESPERA_MAX_S (420), INTERVALO_S (10).
 # Si existe GITHUB_OUTPUT, escribe en el `fqdn=` y `revision=`.
@@ -40,17 +50,26 @@ while :; do
   fi
 
   rev=$(az containerapp revision show -g "$grupo" -n "$app" --revision "$latest" -o json --query \
-    "{prov: properties.provisioningState, running: properties.runningState, health: properties.healthState}")
+    "{prov: properties.provisioningState, running: properties.runningState, health: properties.healthState, active: properties.active, traffic: properties.trafficWeight}")
   prov=$(jq -r '.prov // ""' <<<"$rev")
   running=$(jq -r '.running // ""' <<<"$rev")
   health=$(jq -r '.health // ""' <<<"$rev")
-  echo "revision=$latest lista=$ready aprovisionamiento=$prov ejecucion=$running salud=$health"
+  activa=$(jq -r '.active // false' <<<"$rev")
+  trafico=$(jq -r '.traffic // 0' <<<"$rev")
+  echo "revision=$latest lista=${ready:-(sin campo)} aprovisionamiento=$prov ejecucion=$running salud=$health activa=$activa trafico=$trafico"
 
   if [ "$prov" = "Failed" ] || [ "$running" = "Failed" ]; then
     echo "::error::La revision $latest fallo (aprovisionamiento=$prov, ejecucion=$running). Mira los logs del sistema."
     exit 1
   fi
+  lista=0
   if [ "$ready" = "$latest" ]; then
+    lista=1
+  elif [ "$prov" = "Provisioned" ] && [ "$activa" = "true" ] && [ "$trafico" = "100" ] &&
+    { [ "$running" = "Running" ] || [ "$running" = "ScaledToZero" ]; }; then
+    lista=1
+  fi
+  if [ "$lista" -eq 1 ]; then
     echo "La revision $latest esta lista con $esperada."
     if [ -n "${GITHUB_OUTPUT:-}" ]; then
       echo "fqdn=$fqdn" >>"$GITHUB_OUTPUT"

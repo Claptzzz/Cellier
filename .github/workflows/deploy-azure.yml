@@ -6,9 +6,15 @@
 # App a esa imagen y comprueba que la revision nueva esta lista y que /actuator/health
 # responde 200 con status UP en la URL publica. Si algo de eso no se cumple, el job falla.
 #
+# DESPLIEGUE AUTOMATICO DESACTIVADO mientras no haya identidad federada: el tenant de Entra
+# de la suscripcion supero su cupo de objetos de directorio (infra/README.md, "Despliegue
+# manual"). El job "desplegar" solo corre si la variable de REPOSITORIO AZURE_OIDC_ENABLED
+# vale true. Si no, corre "despliegue-manual", que no toca Azure y deja en el resumen y en
+# una anotacion que la imagen NO se desplego y el comando exacto para desplegarla con
+# infra/desplegar.sh. Exactamente uno de los dos corre: nunca se omite en silencio.
+#
 # Ojo: un workflow_run solo se ejecuta desde la rama por defecto. Este archivo no hace nada
-# hasta que esta en main, y su primera ejecucion fallara a proposito en "Comprobar la
-# configuracion de Azure" si la identidad federada aun no existe (ver infra/README.md).
+# hasta que esta en main.
 name: Deploy Azure
 
 on:
@@ -110,6 +116,9 @@ jobs:
   desplegar:
     name: Azure · actualizar y verificar
     needs: imagen
+    # Variable de repositorio, no del entorno: el if de un job se evalua antes de entrar en
+    # el entorno y no ve sus variables. El == de las expresiones ignora mayusculas.
+    if: vars.AZURE_OIDC_ENABLED == 'true'
     runs-on: ubuntu-latest
     # Espera de la revision (hasta 7 min) + health con arranque en frio (hasta ~16 min en el
     # peor caso de todos los reintentos agotados).
@@ -193,3 +202,53 @@ jobs:
         run: |
           az containerapp logs show -g "$AZURE_RESOURCE_GROUP" -n "$AZURE_CONTAINER_APP" --type system --tail 100 || true
           az containerapp logs show -g "$AZURE_RESOURCE_GROUP" -n "$AZURE_CONTAINER_APP" --type console --tail 100 || true
+
+  # La otra rama de la condicion de "desplegar". No despliega nada y no tiene permisos: solo
+  # dice, donde se mira (resumen del job y anotacion de la ejecucion), que la imagen esta en
+  # ghcr.io sin desplegar y como desplegarla. Termina en verde con un aviso, no en rojo: la
+  # imagen esta bien, y un rojo en cada push a main acostumbra a ignorar el rojo.
+  despliegue-manual:
+    name: Azure · despliegue manual pendiente
+    needs: imagen
+    if: vars.AZURE_OIDC_ENABLED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    env:
+      IMAGEN: ${{ needs.imagen.outputs.imagen }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      OIDC: ${{ vars.AZURE_OIDC_ENABLED }}
+
+    steps:
+      - name: Resumen con el comando de despliegue manual
+        run: |
+          # Sin SHA o sin imagen no hay comando que dar: es un fallo, no un aviso vacio.
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || [ "${IMAGEN##*:}" != "$SHA" ]; then
+            echo "::error::No hay imagen que desplegar: SHA='$SHA', imagen='$IMAGEN'."
+            exit 1
+          fi
+          if [ -z "$OIDC" ]; then
+            motivo="La variable de repositorio AZURE_OIDC_ENABLED no esta definida."
+          else
+            motivo="La variable de repositorio AZURE_OIDC_ENABLED vale '$OIDC'; solo 'true' activa el despliegue automatico."
+          fi
+          echo "::warning title=Despliegue manual pendiente::$IMAGEN esta en ghcr.io pero NO se ha desplegado en Azure. $motivo El comando esta en el resumen de este job."
+          {
+            echo "## Azure: despliegue MANUAL, esta imagen no se ha desplegado"
+            echo
+            echo "El commit \`$SHA\` paso CI y su imagen ya esta en ghcr.io:"
+            echo
+            echo "    $IMAGEN"
+            echo
+            echo "El despliegue automatico esta desactivado. $motivo"
+            echo "No hay identidad federada para GitHub porque el tenant de Entra supero su cupo de objetos de directorio."
+            echo
+            echo "Para desplegar esta imagen, desde la raiz del repo y con sesion de \`az\` (bash y fish):"
+            echo
+            echo '```'
+            echo "./infra/desplegar.sh $SHA"
+            echo '```'
+            echo
+            echo "Comprueba la imagen, la despliega y espera la revision y \`/actuator/health\` en UP."
+            echo "Para reactivar el despliegue automatico: \`infra/README.md\`, seccion *Despliegue manual*."
+          } >> "$GITHUB_STEP_SUMMARY"
