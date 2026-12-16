@@ -7,9 +7,13 @@ Cada una dice qué se cumple, dónde vive y qué test la sujeta. Mismo formato q
 [reglas-plantillas.md](reglas-plantillas.md), del que esta receta hereda la mitad de sus
 decisiones: una receta es, en parte, una plantilla con ingredientes opcionales.
 
+Las reglas se numeran **RC1–RC9**, no R: R1–R8 son las de
+[reglas-hogares.md](reglas-hogares.md), y cada regla tiene que tener un identificador único
+en todo el repositorio.
+
 ---
 
-## R1 · READY exige al menos un ingrediente no opcional, y que todos se cumplan
+## RC1 · READY exige al menos un ingrediente no opcional, y que todos se cumplan
 
 `READY` si y sólo si hay al menos un ingrediente no opcional **y** todos cumplen
 `stock >= quantity`. En cualquier otro caso —incluida una receta recién creada, o una en la
@@ -35,7 +39,7 @@ responden `MISSING`, no `READY`.
 
 ---
 
-## R2 · La disponibilidad se calcula en la base, no en el cliente
+## RC2 · La disponibilidad se calcula en la base, no en el cliente
 
 Igual que el reporte de compras de las plantillas (P1): la disponibilidad de cada receta se
 calcula al vuelo con una consulta agregada, nunca se guarda. El filtro
@@ -61,7 +65,7 @@ separadas como pide esa regla cuando la comparación es contra `null` de verdad.
 
 ---
 
-## R3 · `recipe_ingredients` lleva `household_id`; `recipe_steps` no
+## RC3 · `recipe_ingredients` lleva `household_id`; `recipe_steps` no
 
 `recipe_ingredients` referencia **dos** tablas de hogar —`recipes` y `products`— y por eso
 lleva su propio `household_id`, con las dos claves foráneas compuestas al par
@@ -81,7 +85,7 @@ el test equivalente de plantillas.
 
 ---
 
-## R4 · El ingrediente por nombre se crea igual que en la despensa
+## RC4 · El ingrediente por nombre se crea igual que en la despensa
 
 Un ingrediente se indica con `productId` —tiene que ser ya del catálogo de este hogar— o con
 `productName` y `unit`. Si el nombre no existe en el catálogo, se crea en la misma
@@ -103,7 +107,7 @@ Test: `RecipeIntegrationTest.Alta.ingredientePorNombreSeCrea`,
 
 ---
 
-## R5 · Los pasos se reindexan por posición, no por número enviado
+## RC5 · Los pasos se reindexan por posición, no por número enviado
 
 El cliente manda una lista ordenada de texto; el servidor la numera por su posición —el
 primero es el paso 1— sin que el cliente pueda elegir ni saltar números. Un `PUT` que cambia
@@ -120,7 +124,7 @@ Test: `RecipeIntegrationTest.Edicion.pasosSeReindexanAlReemplazar`.
 
 ---
 
-## R6 · Cualquier miembro crea, edita y borra cualquier receta
+## RC6 · Cualquier miembro crea, edita y borra cualquier receta
 
 No es una acción de administrador. `createdBy` es un dato, no una autoridad —igual que en
 `created_by` de plantillas—, y queda en nulo si esa persona se da de baja. Sólo se comprueba
@@ -128,7 +132,7 @@ membresía en `HouseholdAccessService.requireMember`, nunca rol.
 
 ---
 
-## R7 · Sin unicidad de nombre entre recetas
+## RC7 · Sin unicidad de nombre entre recetas
 
 Al revés que las plantillas —donde dos con el mismo nombre confundirían cuál abrir en una
 lista de listas de la compra—, dos recetas pueden llamarse igual: son variantes legítimas de
@@ -136,7 +140,7 @@ un recetario. No hay índice único de nombre por hogar en `recipes`, a propósi
 
 ---
 
-## R8 · El detalle no es el reporte
+## RC8 · El detalle no es el reporte
 
 `GET /recipes/{id}` es la receta tal como se edita: nombre, descripción, raciones, minutos,
 ingredientes sin cruzar contra la despensa, pasos. `GET /recipes/{id}/availability` es el
@@ -153,7 +157,7 @@ menos por cada vez que alguien simplemente mira o edita una receta.
 **El detalle no expone `availability` ni `missingCount`.** Si aparecieran ahí, invitarían a
 leerlos como si fueran gratis, cuando en realidad son el resultado de la consulta agregada del
 otro endpoint. El listado sigue trayendo los dos —`RecipeSummaryResponse`— porque ahí sí hace
-falta pintar el badge de cada receta sin una llamada por fila; ver R2.
+falta pintar el badge de cada receta sin una llamada por fila; ver RC2.
 
 Test: `RecipeIntegrationTest.Consulta.detalleSinDisponibilidad` comprueba que el campo no
 está, no sólo que valga algo distinto; `RecipeIntegrationTest.Consulta.disponibilidadConDetalle`
@@ -161,7 +165,7 @@ comprueba el cruce completo en el endpoint dedicado.
 
 ---
 
-## R9 · `description`, `servings` y `prepMinutes` son opcionales, y positivos si llegan
+## RC9 · `description`, `servings` y `prepMinutes` son opcionales, y positivos si llegan
 
 Los tres se pueden omitir al crear o editar una receta —una receta a medias es un borrador
 legítimo, no un error, igual que sin ingredientes ni pasos—. Cuando llegan, `servings` y

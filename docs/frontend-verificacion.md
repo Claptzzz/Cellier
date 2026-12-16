@@ -38,6 +38,10 @@ una arista del grafo de navegación, y eso sólo se ve recorriéndolo.
 
 ## Deuda: `verify-reachability` tarda 20 minutos
 
+**Sigue abierta (revisado el 2026-12-15).** El script conserva las dos causas de la tabla:
+`page.goto` antes de cada control y `waitForTimeout` fijos en
+`frontend/scripts/verify-reachability.mjs`, líneas 163, 182–183, 194–195 y 212–213.
+
 Es obligatorio y tarda demasiado, y una comprobación obligatoria que tarda demasiado se deja
 de ejecutar. Así murieron las comprobaciones manuales de este proyecto antes de convertirse
 en scripts; el riesgo aquí es el mismo un nivel más arriba.
@@ -66,6 +70,8 @@ que no cambian nada —ni ruta, ni DOM, ni petición— y listarlos aparte. **Va
 los 20 minutos**, no antes: añadir trabajo a un script que ya tarda de más es la forma más
 rápida de que deje de ejecutarse.
 
+**Sigue sin hacer (revisado el 2026-12-15):** el script no anota controles sin efecto.
+
 ## Resuelto: el FAB ya hace algo
 
 Existía desde el Incremento 3 sin acción. Cableado en el PR C de la despensa, y **movido** del
@@ -73,7 +79,10 @@ chasis a la pantalla: el botón que agrega un artículo pertenece a la pantalla 
 artículos. Teniéndolo ahí, el chasis deja de adivinar en qué sección está para decidir si lo
 pinta; sólo le guarda el sitio en la franja inferior, que es lo que sí le toca.
 
-Queda el otro control muerto que sigue vivo: el **avatar de la cabecera** del Incremento 4.
+El otro control muerto, el **avatar de la cabecera** del Incremento 4, también está resuelto:
+abre el menú de la cuenta, que da el camino a Ajustes en móvil y a cerrar sesión en
+cualquier ancho (`frontend/src/app/layout/account-menu.ts`, comentario de las líneas 12–19;
+montado en `app-shell.ts`, línea 136).
 
 ## Un componente no está verificado hasta que se captura ABIERTO
 
@@ -158,7 +167,11 @@ palabras. La siguiente mina estaba puesta y con fecha: `/h/:id/recipes` existe d
 Incremento 3, y el primer `**/recipes**` que alguien escribiera en el Incremento 9 habría
 colgado el arnés igual. Se acotaron los 24 patrones del arnés de una vez.
 
-## Deuda: el arnés puede capturar un bundle viejo sin decirlo
+## Deuda resuelta: el arnés podía capturar un bundle viejo sin decirlo
+
+Cerrada en el Incremento 8; el arreglo está en la subsección «Resuelto» de abajo y sigue en
+el código (`shots.mjs`, líneas 26–61; `main.ts`, línea 9; `sync-environment.mjs`, líneas 74
+y 87). Se conserva el relato porque explica por qué existe la comprobación.
 
 `ng serve` en modo vigilancia **se queda sirviendo la última compilación buena** cuando una
 posterior falla. El error va a su propia consola; la aplicación sigue respondiendo con
@@ -269,15 +282,19 @@ comprobación donde sólo había un número impreso. Dos ejemplos de lo que esco
   que se mide ahora son los **controles**, uno a uno. El campo de búsqueda mide 44 px
   exactos, o sea que el límite está vivo.
 
-### Deuda con nombre · los ADR 001–008 no existen como ficheros
+### Deuda cerrada · los ADR 001–008 como ficheros
 
-`docs/adr/` contiene tres ficheros: `009`, `010` y `011`. Los ocho anteriores **existen sólo
-como tabla en el documento de arquitectura** y se han venido dando por escritos. No es un
-efecto del `docs/` ignorado: un `.gitignore` no borra ficheros.
+Hasta el Incremento 13, `docs/adr/` sólo tenía `009`, `010` y `011`, y las ocho decisiones
+anteriores existían únicamente como tabla en el documento de arquitectura.
 
-Se escriben en el **Incremento 13**, el de documentación, con el formato
-Contexto / Decisión / Consecuencias que usan los tres que sí existen. No se generan antes: una
-decisión reconstruida a posteriori sin su contexto es peor que la tabla que ya hay.
+**Cerrada en el Incremento 13** (commit `2d89207`, «docs: documentación de la API, arquitectura y
+decisiones de diseño»). Se escribieron con el formato Contexto / Decisión /
+Consecuencias, pero **con números nuevos, 012–019**, no como 001–008: `012` monolito
+modular, `013` JWT propio sobre Google, `014` roles en BD, `015` unidad canónica, `016`
+Tailwind sobre Material, `017` reporte calculado al vuelo, `018` 404 en vez de 403, `019`
+Flyway con `ddl-auto=validate`. La tabla de `arquitectura.md` se sustituyó por enlaces a esos
+ficheros (líneas 3, 47 y 119). Quien busque «ADR-003» o «ADR-004» en textos viejos tiene
+que leer 014 y 015.
 
 ### Deuda con nombre · un incremento de arnés y sistema de diseño, antes del 12
 
@@ -292,14 +309,26 @@ señala la sección 11 de `frontend-orden-de-ejecucion.md`. `manage-*` (20 captu
 `ui-menu` por fila) y `account-menu` (4) son las primeras candidatas: llevan el mismo
 componente que ya falló en la lista de plantillas.
 
+**Sigue abierta (revisado el 2026-12-15).** Esas escenas siguen empujando sólo
+`overflowPx` a los resultados: `frontend/scripts/shots.mjs`, líneas 142 (`login`,
+`shell-pantry`, `dev-ui`), 162 (`zoom200`), 382 (`onboarding-*`), 478 (`home`,
+`account-menu`) y 515 (`manage-*`). Suman las mismas 66.
+
 **2. Unificar el botón de lista de `shared/ui`.** El mismo bloque de CSS está copiado en
 `add-item-panel` (`.sugerencia`), `restock-run-panel` (`.opcion`) y `template-editor-page`
 (`.sugerencia`). Los tres tenían el mismo píxel de menos y hubo que arreglarlo tres veces.
 Debe ser una clase sola.
 
+**Sigue abierta, y creció (revisado el 2026-12-15): ya son cuatro copias.** Las recetas
+añadieron una cuarta en `frontend/src/app/features/recipes/recipe-ingredient-picker.ts`,
+línea 150. Las otras tres siguen en `add-item-panel.ts:162`, `restock-run-panel.ts:156` y
+`template-editor-page.ts:225`.
+
 ---
 
 ### Deuda con nombre · las 66 fotografías (detalle)
+
+**Sigue abierta**; la evidencia, línea por línea, está en la sección anterior.
 
 Las 66 capturas de `login`, `shell-pantry`, `dev-ui`, `zoom200`, `onboarding-*`, `home`,
 `account-menu` y `manage-*` siguen sin afirmar nada más allá del desbordamiento horizontal.
@@ -346,7 +375,7 @@ porque es producto, no arnés:
 | Control | Medida | Estado |
 | --- | --- | --- |
 | `.sugerencia`, `.opcion` — **tres copias del mismo bloque** | 335×43 y 438×43 | **Arreglado** en el Incremento 8, en los tres sitios |
-| El `<input>` de `ui-quantity-stepper` | 70×24 | **Abierto**, con la medición hecha. Va en su propio cambio |
+| El `<input>` de `ui-quantity-stepper` | 70×24 → 70×48 | **Arreglado** después: la unidad salió del flujo con `pointer-events: none` (`shared/ui/quantity-stepper.ts`, líneas 84–95; razonado en `design-system.md`, «Un elemento encima de un input es donde se pierden los clics») |
 
 El de 43 px no era un fallo: era **el mismo bloque de CSS copiado en tres componentes**
 —`add-item-panel`, `template-editor-page` y `restock-run-panel`—, con el mismo
@@ -361,7 +390,8 @@ deuda razonable para cuando se toque `shared/ui`.
 La regla de las áreas táctiles existe desde el Incremento 2 y nunca se había verificado. La
 primera vez que se verifica, no se cumple en dos sitios.
 
-**`shots.mjs` sale con código 1 mientras el segundo siga abierto.** Un arnés que señala un
+**`shots.mjs` salió con código 1 mientras el segundo siguió abierto**, sin excepciones para
+él: no hay ningún caso especial del stepper en `shots.mjs`. Un arnés que señala un
 incumplimiento real y al que se silencia es peor que no tenerlo.
 
 #### Lo que costaría cada opción para el campo del stepper

@@ -79,7 +79,21 @@ docs/ui-shots/*
 !docs/ui-shots/despensa-lista-1440-light.png
 !docs/ui-shots/despensa-lista-1440-dark.png
 
-# Skills de Claude de terceros, traidas de fuera. No son trabajo del proyecto.
-.claude/skills/
+# Skills de Claude de terceros, traidas de fuera (impeccable, taste-skill...). No son trabajo
+# del proyecto: quien clone el repo las reinstala desde skills-lock.json (ver mobile/README.md).
+#
+# Se ignora el CONTENIDO y no el directorio, por la misma trampa que `.vscode/` y
+# `docs/ui-shots/`: con `.claude/skills/` a secas git no desciende y la excepcion de abajo no
+# se aplicaria nunca.
+.claude/skills/*
+
+# EXCEPCION: esta skill SI es trabajo del proyecto. Traslada docs/design-system.md a la app
+# movil y la tienen que cargar todos los que toquen /mobile. Si se crea otra skill propia,
+# anadela aqui.
+!.claude/skills/cellier-mobile-design/
+
+# Permisos y preferencias personales de Claude Code. `.claude/settings.json` (plugins del
+# proyecto) SI se versiona.
+.claude/settings.local.json
 
 .env

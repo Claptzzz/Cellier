@@ -193,7 +193,7 @@ export class RecipesPage {
   /**
    * `MISSING` sin faltantes no es un caso raro que se pueda ignorar: es una receta sin
    * ningún ingrediente obligatorio todavía —recién creada, o con todo marcado opcional—
-   * (R1 en docs/reglas-recetas.md). «Faltan 0 ingredientes» sería falso: no falta nada
+   * (RC1 en docs/reglas-recetas.md). «Faltan 0 ingredientes» sería falso: no falta nada
    * porque no se ha dicho qué hace falta.
    */
   protected badgeLabel(recipe: RecipeSummary): string {

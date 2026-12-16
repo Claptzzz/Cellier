@@ -43,7 +43,7 @@ export interface IngredientChosen {
 /**
  * Añadir un ingrediente a la receta.
  *
- * <p>Mismo patrón de tres ramas que `add-item-panel.ts` (D11 en reglas-despensa.md, R4 en
+ * <p>Mismo patrón de tres ramas que `add-item-panel.ts` (D11 en reglas-despensa.md, RC4 en
  * reglas-recetas.md): elegir una sugerencia no pregunta nada, escribir el nombre exacto de
  * un producto del catálogo ES elegirlo, y sólo cuando el nombre no existe se pregunta la
  * unidad. La diferencia con la despensa: aquí no se manda nada al servidor —el ingrediente
