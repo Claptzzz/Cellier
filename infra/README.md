@@ -196,6 +196,45 @@ Las tres rutas son públicas (`SecurityConfig` permite `/actuator/health/**`). L
 comprueba cada 10 s, así que **el arranque en frío medido incluye hasta 10 s de espera entre
 sondeos**. Es un parámetro que se puede ajustar después de medir.
 
+### Caché AOT de arranque
+
+La imagen lleva una caché AOT de Java 25 (`/app/cellier.aot`): las clases de un arranque de
+entrenamiento, ya cargadas y enlazadas. El `Dockerfile` explica cómo se genera sin base de
+datos. Para usarla, la aplicación va **extraída** (`/app/cellier.jar` con solo las clases
+propias, y `/app/lib/`) y no como fat jar.
+
+Medido en local el 2026-12-16 con los límites de Azure (`--cpus 0.5 --memory 1g`), contra
+un Postgres en Docker con la base ya migrada. Las variantes se arrancaron intercaladas.
+"Started" es la mediana de ocho `Started CellierApplication in` de Spring. "Hasta UP" es
+el rango de tres medidas, desde `docker run` hasta el primer 200 con `UP`.
+
+| Variante | Started | Hasta UP |
+|---|---|---|
+| Fat jar, la imagen anterior | 21,5 s | 22,8–24,3 s |
+| Extraída, sin caché (`-XX:AOTMode=off`) | 18,5 s | 19,5–19,8 s |
+| **Extraída, con caché** | **11,1 s** | 12,3–12,6 s |
+
+Las cifras absolutas en local dependen del estado de la máquina. Una segunda tanda, ya con
+la imagen definitiva y la máquina más cargada, dio 43,7 s para el fat jar y 24,1 s para
+la caché (medianas de tres): las dos el doble que antes, y la proporción igual, un 45 %
+menos. La cifra que vale para Azure es la proporción, no los segundos.
+
+Precio: la caché ocupa 137 MB sin comprimir y unos 32 MB comprimidos, que se suman a cada
+descarga de la imagen (antes eran 178 MB comprimidos).
+
+**Cómo se sabe que la carga.** Con `-XX:AOTMode=on` la JVM sale con error si no puede usar
+la caché. Arrancó así a 0,5 vCPU, aunque el build entrena con G1 y a 0,5 vCPU la JVM elige
+SerialGC. La prueba se falsificó con una opción incompatible
+(`-XX:-UseCompressedOops`): la JVM rechazó la caché. La imagen **no** usa `AOTMode=on`. Si
+la caché deja de encajar, la app arranca igual, más lenta, y escribe en stderr `Unable to
+use AOT cache` o `An error has occurred while processing the AOT cache`. Para comprobarlo
+en Azure, busca esas cadenas en `ContainerAppConsoleLogs_CL`.
+
+**Cuándo hay que regenerarla.** Nunca a mano: se genera en cada build a partir del mismo
+JRE y el mismo classpath que usará en ejecución. Si el entrenamiento no consigue escribirla,
+el build falla con `test -s`. Sin esa comprobación saldría en verde con una imagen sin
+caché, y eso ya pasó durante la prueba: `/app` era de root.
+
 ### Extensiones de PostgreSQL
 
 Flexible Server rechaza `CREATE EXTENSION` de toda extensión que no esté en el parámetro
@@ -365,8 +404,15 @@ de larga vida, justo lo que el OIDC evita.
 
 - **`docker history --no-trunc` y la configuración de la imagen.** Las capas publicadas son
   solo las de la etapa de ejecución: la base de Temurin, el usuario `cellier`,
-  `JAVA_TOOL_OPTIONS` y `/app/cellier.jar`. El build arg `GOOGLE_CLIENT_ID` y su `ENV` solo
-  existen en la etapa de compilación, que no se publica.
+  `JAVA_TOOL_OPTIONS`, `/app/lib/`, `/app/cellier.jar` y `/app/cellier.aot`. El build arg
+  `GOOGLE_CLIENT_ID` y su `ENV` solo existen en la etapa de compilación, que no se publica.
+  El `RUN` del entrenamiento de la caché AOT sí aparece en el historial, con sus variables
+  **ficticias** (`JWT_SECRET=valor-ficticio-de-entrenamiento-no-es-un-secreto`). Ese
+  entrenamiento no ve nunca un valor real.
+- **La caché AOT** es memoria volcada del arranque de entrenamiento. Repetido el 2026-12-16
+  sobre la imagen con caché, con los JAR descomprimidos: los valores reales de `.env` no
+  aparecen. `PRIVATE KEY` sale en el binario, pero son solo las constantes de cabecera de
+  `RsaKeyConverters` (`-----BEGIN PRIVATE KEY-----`), sin cuerpo base64 detrás.
 - **Sistema de archivos final exportado y JAR descomprimido.** No hay `.env`, `.pem`,
   `.key`, almacenes de claves, `.npmrc`, `settings.xml`, `environment*.ts`, claves privadas
   en contenido (fuera de los almacenes de CA del sistema) ni tokens con formato conocido

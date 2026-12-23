@@ -46,8 +46,15 @@ RUN chmod +x backend/mvnw
 # -DskipTests: los tests necesitan una base de datos y ya se ejecutan en el repositorio.
 RUN cd backend && ./mvnw -B -ntp -Pfrontend package -DskipTests
 
+# Forma extraida del JAR: cellier.jar con solo las clases propias y lib/ con las
+# dependencias. La cache AOT de la etapa 2 solo funciona con esta forma; con el fat jar
+# la JVM no la usa (Spring Boot, "AOT Cache"). Extraer ya arranca algo mas rapido por si
+# solo, porque la JVM deja de leer JARs anidados.
+RUN java -Djarmode=tools -jar backend/target/*.jar extract \
+      --destination /build/extraido --application-filename cellier.jar
+
 # ---------------------------------------------------------------------------
-# 2. Ejecucion: solo el JRE y el JAR
+# 2. Ejecucion: el JRE, la aplicacion extraida y su cache AOT
 # ---------------------------------------------------------------------------
 FROM eclipse-temurin:25-jre AS runtime
 
@@ -57,13 +64,46 @@ WORKDIR /app
 # no cabe: el proceso muere por OOM del cgroup sin dejar ni un stacktrace.
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
 
-# Usuario sin privilegios. La imagen no escribe en disco: el estado vive en Postgres.
-RUN useradd --system --create-home --uid 10001 cellier
+# Usuario sin privilegios. La imagen no escribe en disco en ejecucion: el estado vive en
+# Postgres. /app es suyo solo para que el entrenamiento de abajo pueda escribir la cache;
+# WORKDIR lo crea como root.
+RUN useradd --system --create-home --uid 10001 cellier && chown cellier:cellier /app
 USER cellier
 
-COPY --from=build --chown=cellier:cellier /build/backend/target/*.jar /app/cellier.jar
+COPY --from=build --chown=cellier:cellier /build/extraido/lib/ /app/lib/
+COPY --from=build --chown=cellier:cellier /build/extraido/cellier.jar /app/cellier.jar
+
+# Cache AOT de Java 25 (JEP 483 y 514): clases ya cargadas y enlazadas de un arranque de
+# entrenamiento. A 0,5 vCPU y 1 GiB, Spring arranca en un 45-48 % menos de tiempo (medido
+# en local, ver infra/README.md). Vale mientras no cambien ni el JDK ni el classpath, y los
+# dos salen de esta misma imagen.
+#
+# El entrenamiento arranca el contexto de Spring con el perfil prod y sale
+# (spring.context.exit=onRefresh). En el build no hay base de datos, asi que se apagan
+# solo las piezas que conectarian: Flyway, la validacion del esquema de Hibernate y su
+# consulta de metadatos, con el dialecto fijado a mano. Las variables son FICTICIAS y
+# solo existen durante este RUN: ningun secreto real entra en el build.
+#
+# `test -s`: si la JVM no puede escribir la cache, lo dice en el log pero sale con 0, y
+# el build terminaria en verde con una imagen sin cache. Asi falla. El `rm` quita el
+# archivo de contadores de la JVM y los directorios vacios de Tomcat que el entrenamiento
+# deja en /tmp: si no, se quedarian en la capa publicada.
+RUN SPRING_PROFILES_ACTIVE=prod \
+    DB_HOST=entrenamiento-sin-base DB_PORT=5432 DB_NAME=x DB_USER=x DB_PASSWORD=x \
+    GOOGLE_CLIENT_ID=entrenamiento JWT_SECRET=valor-ficticio-de-entrenamiento-no-es-un-secreto \
+    java -XX:AOTCacheOutput=/app/cellier.aot \
+      -Dspring.context.exit=onRefresh \
+      -Dspring.flyway.enabled=false \
+      -Dspring.jpa.hibernate.ddl-auto=none \
+      -Dspring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access=false \
+      -Dspring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect \
+      -jar /app/cellier.jar \
+ && test -s /app/cellier.aot \
+ && rm -rf /tmp/hsperfdata_cellier /tmp/tomcat.* /tmp/tomcat-docbase.*
 
 # Documental: el puerto real lo decide PORT en ejecucion (ver el perfil prod).
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-jar", "/app/cellier.jar"]
+# Sin -XX:AOTMode=on a proposito: si la cache no encaja, la JVM escribe "Unable to use AOT
+# cache" en stderr y arranca igual, mas lento. Con on, no arrancaria.
+ENTRYPOINT ["java", "-XX:AOTCache=/app/cellier.aot", "-jar", "/app/cellier.jar"]
