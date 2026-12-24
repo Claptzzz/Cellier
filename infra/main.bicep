@@ -271,7 +271,7 @@ resource app 'Microsoft.App/containerApps@2026-07-01' = {
             cpu: json('0.5')
             memory: '1Gi'
           }
-          // Las mismas variables que en Railway (tabla del README raiz), mas DB_SSLMODE.
+          // Variables de la tabla del README raiz ("Variables de entorno en produccion").
           env: [
             { name: 'SPRING_PROFILES_ACTIVE', value: 'prod' }
             { name: 'PORT', value: string(containerPort) }

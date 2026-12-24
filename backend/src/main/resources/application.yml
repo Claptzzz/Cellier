@@ -182,9 +182,9 @@ spring:
     show-sql: false
 
 server:
-  # Railway asigna el puerto por PORT y espera que el contenedor escuche ahi: con el 8080
-  # fijo el healthcheck no pasa nunca y el despliegue se queda reintentando. El valor por
-  # defecto sigue siendo 8080, asi que arrancar el perfil prod en local no cambia.
+  # La plataforma decide el puerto por PORT. En Azure lo fija infra/main.bicep con el mismo
+  # valor que el targetPort del ingress y las probes: si no coincidieran, las probes no
+  # pasarian nunca. Por defecto es 8080, asi que el perfil prod en local no necesita PORT.
   # Solo en este perfil: dev y test siguen leyendo SERVER_PORT del bloque comun.
   port: ${PORT:8080}
 
