@@ -1,6 +1,6 @@
 # Modelo de datos
 
-Esquema gobernado por Flyway (`backend/src/main/resources/db/migration/V1`–`V6`); Hibernate
+Esquema gobernado por Flyway (`backend/src/main/resources/db/migration/V1`–`V7`); Hibernate
 sólo valida (ADR 019). Las reglas que no se ven en un diagrama —por qué ciertas tablas llevan
 `household_id` redundante, por qué algunas claves foráneas son compuestas— están en
 [`reglas-esquema.md`](reglas-esquema.md).
@@ -26,6 +26,9 @@ erDiagram
         text token_hash UK
         timestamptz expires_at
         timestamptz revoked_at
+        timestamptz rotated_at
+        uuid replaced_by_id FK
+        bytea replay_pair
     }
 
     households {
@@ -119,6 +122,7 @@ erDiagram
     }
 
     users ||--o{ refresh_tokens : "emite"
+    refresh_tokens |o--o| refresh_tokens : "reemplaza"
     users ||--o{ households : "crea (historico)"
     users ||--o{ household_members : "es miembro"
     households ||--o{ household_members : "tiene"
@@ -165,6 +169,9 @@ Credenciales de sesión propias de Cellier. Ver ADR 013.
 | `token_hash` | `text` | `UNIQUE`, `NOT NULL` | SHA-256 en hexadecimal del refresh token. El valor en claro nunca se persiste. |
 | `expires_at` | `timestamptz` | `NOT NULL` | Vigencia: 30 días desde la emisión. |
 | `revoked_at` | `timestamptz` | — | Momento de revocación (rotación o reutilización detectada). |
+| `rotated_at` | `timestamptz` | — | Momento en que se canjeó por otro. Desde ahí cuenta la ventana de gracia ([reglas-sesion.md](reglas-sesion.md)). |
+| `replaced_by_id` | `uuid` | `UNIQUE`, FK `(replaced_by_id, user_id)` → `(id, user_id)` | Token que lo reemplazó, siempre del mismo usuario. |
+| `replay_pair` | `bytea` | nulo salvo si se canjeó | Par emitido al canjearlo, cifrado con una clave que no está en la base. |
 
 ### `households`
 

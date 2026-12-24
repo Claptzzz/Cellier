@@ -129,6 +129,7 @@ en la raíz de la app, en la banda de nivel y en el estado de la lista.
 | Documento | Qué tiene |
 |---|---|
 | [docs/reglas-hogares.md](docs/reglas-hogares.md) | R1–R8: invariantes de hogar, roles y solicitudes. Orden de adquisición de bloqueos pesimistas |
+| [docs/reglas-sesion.md](docs/reglas-sesion.md) | S1–S4: rotación del refresh token, ventana de gracia y el escenario del móvil que la motiva |
 | [docs/reglas-esquema.md](docs/reglas-esquema.md) | Invariantes del esquema. La regla de la FK compuesta. La trampa del bytea en consultas con parámetro null |
 | [docs/reglas-despensa.md](docs/reglas-despensa.md) | D1–D12. El invariante del módulo y la distinción entre escritura relativa y absoluta |
 | [docs/reglas-plantillas.md](docs/reglas-plantillas.md) | P1–P5 (más P2b). Por qué parLevel y desiredQuantity no se unifican |
@@ -155,5 +156,5 @@ Detalle para agentes, enlazado desde aquí para no cargarlo entero en cada sesi�
 
 Backend: módulos identity, household, catalog, pantry, template, recipe y shared.
 Migraciones V1 baseline · V2 identity · V3 household · V4 pantry · V5 templates ·
-V6 recipes; la siguiente es V7. Las deudas con nombre de la web están en
+V6 recipes · V7 refresh_token_grace; la siguiente es V8. Las deudas con nombre de la web están en
 [docs/frontend-verificacion.md](docs/frontend-verificacion.md).

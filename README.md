@@ -277,6 +277,7 @@ desarrollo.
 | `DB_SSLMODE` | no | `require` | `sslmode` del driver JDBC de PostgreSQL. `require` cifra la conexión y **falla** si el servidor no ofrece TLS, en vez de caer a texto plano. Valores útiles: `disable`, `prefer`, `require`, `verify-full`. En `dev` y `test` el valor por defecto es `prefer`, el mismo que aplica el driver si no se indica nada |
 | `PORT` | no | `8080` | Puerto de escucha. En Azure lo fija el Bicep; en local no hace falta |
 | `JWT_ISSUER` | no | `https://cellier.app` | Valor del claim `iss` de los tokens que emite Cellier |
+| `REFRESH_TOKEN_REUSE_GRACE` | no | `60s` | Ventana de gracia del refresh token: durante ese tiempo tras canjearlo devuelve el mismo par en vez de contar como reuso. `0` la desactiva. Ver [reglas-sesion.md](docs/reglas-sesion.md) |
 | `DB_POOL_MAX` | no | `10` | Tamaño máximo del pool de Hikari |
 | `LOG_LEVEL_CELLIER` | no | `INFO` | Nivel de log del paquete `com.cellier` |
 | `MANAGEMENT_ENDPOINTS` | no | `health,info` | Endpoints de actuator expuestos por HTTP |
@@ -307,7 +308,7 @@ cuanto la aplicación está lista. Con la misma regla son públicas sus subrutas
 
 ### Qué hace Flyway en el primer arranque
 
-Contra una base vacía aplica las migraciones `V1` a `V6` y crea `flyway_schema_history`.
+Contra una base vacía aplica las migraciones `V1` a `V7` y crea `flyway_schema_history`.
 `spring.jpa.hibernate.ddl-auto` está en `validate`: Hibernate **no** modifica el esquema,
 solo comprueba que coincide con las entidades. En `prod` el log de Flyway sale en INFO
 aunque el resto esté en WARN, precisamente para poder leer ese primer arranque.
@@ -329,7 +330,9 @@ Detalles que conviene conocer al integrar el cliente:
 - **El refresh token rota.** Cada llamada a `/api/v1/auth/refresh` revoca el token
   presentado y entrega uno nuevo. Guarda siempre el último.
 - **Reutilizar un refresh token gastado revoca todas las sesiones del usuario.** Es la
-  respuesta a que ese token esté circulando fuera del cliente legítimo.
+  respuesta a que ese token esté circulando fuera del cliente legítimo. La excepción son los
+  60 segundos siguientes a canjearlo, en los que devuelve el mismo par: es para el cliente que
+  murió antes de guardar la respuesta ([reglas-sesion.md](docs/reglas-sesion.md)).
 - En la base de datos solo vive el **SHA-256** del refresh token, nunca el valor en claro.
 - Un 401 con detalle `Se requiere un access token válido` significa que no mandaste token;
   uno con `El access token no es válido o ha caducado` significa que toca refrescar.

@@ -137,9 +137,17 @@ public class AuthController {
                     a su usuario lo expulsaron de un hogar o lo ascendieron a administrador.
 
                     **Los refresh token rotan**: el que se presenta queda revocado en la misma
-                    operación. Reutilizar uno ya gastado devuelve 401 y, por precaución, revoca
-                    todas las sesiones vivas del usuario, porque indica que el token circula
-                    fuera del cliente legítimo.
+                    operación.
+
+                    **Ventana de gracia.** Si el mismo token se vuelve a presentar poco después
+                    de canjearlo (60 segundos por defecto), la respuesta trae el **mismo par** que
+                    la primera vez, con el `expiresIn` que le quede. Es para el cliente que canjeó
+                    el token y se cerró antes de guardar la respuesta: puede reintentar con el
+                    viejo sin perder la sesión.
+
+                    Fuera de esa ventana, o si el par nuevo ya se usó, reutilizar un token gastado
+                    devuelve 401 y, por precaución, revoca todas las sesiones vivas del usuario,
+                    porque indica que el token circula fuera del cliente legítimo.
 
                     Endpoint público: se autentica con el propio refresh token, no con `Authorization`.
                     """,
@@ -152,7 +160,7 @@ public class AuthController {
             @ApiResponse(responseCode = "400", description = "Falta el refreshToken.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class))),
-            @ApiResponse(responseCode = "401", description = "El refresh token no existe, ya se usó, se revocó o caducó.",
+            @ApiResponse(responseCode = "401", description = "El refresh token no existe, se revocó, caducó o se reutilizó fuera de la ventana de gracia.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                             schema = @Schema(implementation = ProblemDetail.class),
                             examples = @ExampleObject(name = "refreshInvalido", value = EXAMPLE_INVALID_REFRESH)))

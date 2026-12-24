@@ -114,6 +114,11 @@ public final class DatabaseCleaner {
 
         List<String> violaciones = new ArrayList<>();
         for (ForeignKey fk : foreignKeys) {
+            // Una tabla que se referencia a sí misma no impone orden: se vacía en una sola
+            // sentencia y PostgreSQL comprueba la clave foránea al terminarla.
+            if (fk.child().equals(fk.parent())) {
+                continue;
+            }
             Integer hijo = posicion.get(fk.child());
             Integer padre = posicion.get(fk.parent());
             // Si alguna de las dos tablas falta en DELETION_ORDER, verifyCoversAllTables ya lo

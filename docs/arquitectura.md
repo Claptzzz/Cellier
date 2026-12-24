@@ -164,8 +164,10 @@ sequenceDiagram
     Note over SPA,API: El access token caduca a los 15 minutos
 
     SPA->>API: POST /api/v1/auth/refresh { refreshToken }
-    API->>DB: Verifica hash, no revocado, no caducado
-    alt Refresh token ya usado (reutilización)
+    API->>DB: Bloquea la fila y verifica hash, no revocado, no caducado
+    alt Canjeado hace menos de 60 s y sucesor sin usar (ventana de gracia)
+        API-->>SPA: 200 con el MISMO par que se emitió entonces
+    else Refresh token ya usado (reutilización)
         API->>DB: Revoca TODAS las sesiones del usuario
         API-->>SPA: 401 Problem Detail
     else Refresh token válido
@@ -175,6 +177,8 @@ sequenceDiagram
         API-->>SPA: 200 { accessToken, refreshToken }
     end
 ```
+
+Por qué existe la ventana de gracia: [reglas-sesion.md](reglas-sesion.md).
 
 Detalle completo del intercambio y de por qué el ID token de Google no se reutiliza como
 credencial de la API en [ADR 013](adr/013-jwt-propio-sobre-google.md).
