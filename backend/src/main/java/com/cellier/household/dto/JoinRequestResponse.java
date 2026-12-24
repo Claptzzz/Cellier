@@ -16,17 +16,21 @@ import java.util.UUID;
 @Schema(name = "JoinRequest", description = "Solicitud de ingreso a un hogar, con los datos de quien la envía.")
 public record JoinRequestResponse(
 
-        @Schema(description = "Identificador de la solicitud.", example = "5a1e93b7-2c04-4d88-91fe-77b6c0a2d431")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Identificador de la solicitud.", example = "5a1e93b7-2c04-4d88-91fe-77b6c0a2d431")
         UUID id,
 
-        @Schema(description = "Identificador de quien solicita entrar.",
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Identificador de quien solicita entrar.",
                 example = "d90f4c21-77ab-4e35-9f62-1c8b03ad5e47")
         UUID userId,
 
-        @Schema(description = "Nombre para mostrar del solicitante.", example = "Bruno Soto")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Nombre para mostrar del solicitante.", example = "Bruno Soto")
         String displayName,
 
-        @Schema(description = "Correo del solicitante, para distinguir homónimos antes de aprobar.",
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Correo del solicitante, para distinguir homónimos antes de aprobar.",
                 example = "bruno.soto@gmail.com")
         String email,
 
@@ -34,11 +38,13 @@ public record JoinRequestResponse(
                 example = "https://lh3.googleusercontent.com/a/ACg8ocK")
         String avatarUrl,
 
-        @Schema(description = "Estado de la solicitud.", example = "PENDING",
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Estado de la solicitud.", example = "PENDING",
                 allowableValues = {"PENDING", "APPROVED", "REJECTED", "CANCELLED"})
         JoinRequestStatus status,
 
-        @Schema(description = "Cuándo se envió.", example = "2026-09-04T09:15:02Z")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Cuándo se envió.", example = "2026-09-04T09:15:02Z")
         Instant requestedAt,
 
         @Schema(description = "Cuándo se resolvió, o null si sigue pendiente.",

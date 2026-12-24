@@ -15,19 +15,24 @@ import java.util.List;
 @Schema(name = "Page", description = "Una página de resultados.")
 public record PageResponse<T>(
 
-        @Schema(description = "Los elementos de esta página.")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Los elementos de esta página.")
         List<T> content,
 
-        @Schema(description = "Número de página, empezando en 0.", example = "0")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Número de página, empezando en 0.", example = "0")
         int page,
 
-        @Schema(description = "Cuántos elementos caben por página.", example = "20")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Cuántos elementos caben por página.", example = "20")
         int size,
 
-        @Schema(description = "Total de elementos que cumplen la consulta.", example = "47")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Total de elementos que cumplen la consulta.", example = "47")
         long totalElements,
 
-        @Schema(description = "Cuántas páginas hay en total.", example = "3")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Cuántas páginas hay en total.", example = "3")
         int totalPages
 ) {
 

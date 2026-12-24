@@ -11,13 +11,16 @@ import java.util.UUID;
 @Schema(name = "PantryItem", description = "Lo que hay de un producto en la despensa del hogar.")
 public record PantryItemResponse(
 
-        @Schema(description = "Identificador del artículo.", example = "7a1c4e93-6d05-4b28-91f7-0c3a8d5e2b46")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Identificador del artículo.", example = "7a1c4e93-6d05-4b28-91f7-0c3a8d5e2b46")
         UUID id,
 
-        @Schema(description = "Producto del catálogo al que corresponde este artículo.")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Producto del catálogo al que corresponde este artículo.")
         PantryProductResponse product,
 
-        @Schema(description = "Cuánto hay, en la unidad del producto.", example = "690.000")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Cuánto hay, en la unidad del producto.", example = "690.000")
         BigDecimal quantity,
 
         @Schema(description = """
@@ -42,7 +45,8 @@ public record PantryItemResponse(
                 allowableValues = {"PANTRY", "FRIDGE", "FREEZER", "OTHER"})
         StorageLocation storageLocation,
 
-        @Schema(description = """
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = """
                 Versión del artículo. Cambia con cada modificación; sirve al cliente para
                 saber si lo que tiene en pantalla sigue siendo lo que hay.""",
                 example = "3")

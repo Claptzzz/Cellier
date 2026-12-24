@@ -11,8 +11,7 @@
 # Codigos de salida: 0 compatible · 1 cambio incompatible · 2 no se pudo comparar.
 #
 # Los niveles de .github/oasdiff-niveles.txt no son un ajuste fino: con los de fabrica,
-# oasdiff da por bueno borrar un campo de respuesta que no este en "required", y en esta API
-# no lo esta ninguno. El porque de cada uno esta en docs/politica-compatibilidad-api.md.
+# oasdiff da por bueno borrar un campo de respuesta que no este en "required". El porque de cada uno esta en docs/politica-compatibilidad-api.md.
 set -euo pipefail
 
 raiz=$(cd "$(dirname "$0")/../.." && pwd)

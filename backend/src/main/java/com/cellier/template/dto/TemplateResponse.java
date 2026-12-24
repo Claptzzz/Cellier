@@ -10,11 +10,13 @@ import java.util.UUID;
 @Schema(name = "TemplateResponse", description = "Plantilla completa, con sus productos.")
 public record TemplateResponse(
 
-        @Schema(description = "Identificador de la plantilla.",
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Identificador de la plantilla.",
                 example = "3f7c1a90-9d4e-4b22-8f61-2c5a7e0d4b13")
         UUID id,
 
-        @Schema(description = "Nombre dentro del hogar.", example = "Compra semanal")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Nombre dentro del hogar.", example = "Compra semanal")
         String name,
 
         @Schema(description = """
@@ -29,7 +31,8 @@ public record TemplateResponse(
         @Schema(description = "Cuándo se tocó por última vez.", example = "2026-09-02T11:20:00Z")
         Instant updatedAt,
 
-        @Schema(description = "Los productos que la componen.")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Los productos que la componen.")
         List<TemplateItemResponse> items
 ) {
 }

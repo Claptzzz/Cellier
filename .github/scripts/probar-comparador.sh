@@ -13,7 +13,7 @@ temporal=$(mktemp -d)
 trap 'rm -rf "$temporal"' EXIT
 fallos=0
 
-# Como la que genera springdoc: OpenAPI 3.1 y ningun campo de respuesta en "required".
+# Como la que genera springdoc: OpenAPI 3.1, con un campo de respuesta que viene siempre.
 cat > "$temporal/base.json" <<'JSON'
 {
   "openapi": "3.1.0",
@@ -46,7 +46,9 @@ cat > "$temporal/base.json" <<'JSON'
     "schemas": {
       "Item": {
         "type": "object",
+        "required": ["id"],
         "properties": {
+          "id": { "type": "string" },
           "quantity": { "type": "number" },
           "status": { "type": "string", "enum": ["READY", "MISSING"] }
         }
@@ -90,6 +92,8 @@ caso 1 response-optional-property-removed 'eliminar un campo de respuesta' \
   "del($item.properties.quantity)"
 caso 1 response-optional-property-removed 'renombrar un campo de respuesta' \
   "$item.properties |= (.amount = .quantity | del(.quantity))"
+caso 1 response-property-became-optional 'dejar de garantizar un campo de respuesta' \
+  "del($item.required)"
 caso 1 response-property-type-changed 'cambiar el tipo de un campo de respuesta' \
   "$item.properties.quantity.type = \"string\""
 caso 1 response-property-enum-value-added 'anadir un valor a un enum de respuesta' \
@@ -110,6 +114,8 @@ caso 1 api-operation-id-removed 'cambiar un operationId' \
 echo "Compatibles: el comparador tiene que pasar"
 caso 0 - 'anadir un campo de respuesta' \
   "$item.properties.brand = {type: \"string\"}"
+caso 0 - 'garantizar un campo de respuesta que era opcional' \
+  "$item.required += [\"quantity\"]"
 caso 0 - 'anadir un campo de peticion opcional' \
   "$crear.properties.unit = {type: \"string\"}"
 caso 0 - 'anadir una operacion' \

@@ -37,10 +37,31 @@ La comparación es de forma, no de significado. **Pasan en verde y rompen igual*
 - que un campo conserve nombre y tipo pero signifique otra cosa (cantidad en gramos en vez de en
   la unidad del producto);
 - que un endpoint empiece a responder un error nuevo ante una petición que antes aceptaba;
-- que un campo que siempre venía empiece a faltar: ningún campo de respuesta está marcado hoy
-  como `required`, y las respuestas omiten los nulos.
+- que un campo marcado como `required` empiece a faltar sin que nadie cambie la anotación. Las
+  respuestas omiten los nulos, y `required` lo escribe una persona: nada comprueba que sea cierto.
 
 Eso lo tiene que ver quien revisa la PR.
+
+### Qué campos de respuesta llevan `required`
+
+Solo los que vienen **siempre**, en todas las operaciones que devuelven ese esquema. Uno que
+puede ser nulo se omite, así que es opcional. Quitar un `required` es incompatible; añadirlo, no:
+ante la duda, se deja sin marcar.
+
+Que la columna sea `NOT NULL` no basta. Hibernate rellena los `id` y las fechas al volcar a la
+base, y si el servicio monta la respuesta antes, salen nulos y se omiten. Por eso no lo llevan:
+
+| Campo | Falta en |
+|---|---|
+| `RecipeResponse.createdAt` y `updatedAt` | `createRecipe` |
+| `TemplateResponse.createdAt` y `updatedAt` | `createTemplate` |
+| `MyJoinRequest.requestedAt` | `createJoinRequest` |
+| `RecipeIngredientResponse.id` | `updateRecipe`, en los ingredientes nuevos |
+| `TemplateItemResponse.id` | `replaceTemplateItems`, en las líneas nuevas |
+
+`PantryItem.parLevel` es el caso contrario: viene siempre, pero a veces como `null` explícito
+(D4). La especificación lo da por numérico y opcional, y corregirlo a `["number", "null"]` cuenta
+como incompatible.
 
 ## Cómo se comprueba
 
@@ -62,9 +83,8 @@ que fija `ci.yml`:
 ### Por qué hay niveles propios
 
 `.github/oasdiff-niveles.txt` sube a error trece reglas que oasdiff solo trata como
-informativas. La que más importa es `response-optional-property-removed`: springdoc no marca
-como `required` ningún campo de respuesta de esta API, así que con los niveles de fábrica
-**eliminar cualquiera pasaba en verde**. Las demás son las eliminaciones «tras marcarlo como
+informativas. La que más importa es `response-optional-property-removed`: con los niveles de
+fábrica, **eliminar un campo de respuesta que no sea `required` pasa en verde**. Las demás son las eliminaciones «tras marcarlo como
 obsoleto», los valores por defecto y el `operationId`.
 
 ## Si de verdad hay que romper algo

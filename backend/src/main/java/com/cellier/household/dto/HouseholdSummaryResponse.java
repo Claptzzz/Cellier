@@ -14,16 +14,20 @@ import java.util.UUID;
 @Schema(name = "HouseholdSummary", description = "Hogar del usuario, con su rol y el tamaño del grupo.")
 public record HouseholdSummaryResponse(
 
-        @Schema(description = "Identificador del hogar.", example = "8c2b7e14-9a3d-4f60-b1c5-0d7e2a6f4b98")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Identificador del hogar.", example = "8c2b7e14-9a3d-4f60-b1c5-0d7e2a6f4b98")
         UUID id,
 
-        @Schema(description = "Nombre del hogar.", example = "Casa Rivas")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Nombre del hogar.", example = "Casa Rivas")
         String name,
 
-        @Schema(description = "Rol del usuario autenticado en este hogar.", example = "ADMIN")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Rol del usuario autenticado en este hogar.", example = "ADMIN")
         HouseholdRole role,
 
-        @Schema(description = "Número de personas que pertenecen al hogar.", example = "3")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Número de personas que pertenecen al hogar.", example = "3")
         long memberCount
 ) {
 }

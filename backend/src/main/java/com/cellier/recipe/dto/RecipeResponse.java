@@ -15,11 +15,13 @@ import java.util.UUID;
 @Schema(name = "RecipeResponse", description = "Receta completa, con ingredientes y pasos.")
 public record RecipeResponse(
 
-        @Schema(description = "Identificador de la receta.",
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Identificador de la receta.",
                 example = "3f7c1a90-9d4e-4b22-8f61-2c5a7e0d4b13")
         UUID id,
 
-        @Schema(description = "Nombre de la receta.", example = "Tarta de manzana")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Nombre de la receta.", example = "Tarta de manzana")
         String name,
 
         @Schema(description = "Descripción libre, si la tiene.",
@@ -44,10 +46,12 @@ public record RecipeResponse(
         @Schema(description = "Cuándo se tocó por última vez.", example = "2026-09-02T11:20:00Z")
         Instant updatedAt,
 
-        @Schema(description = "Los ingredientes que hacen falta.")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Los ingredientes que hacen falta.")
         List<RecipeIngredientResponse> ingredients,
 
-        @Schema(description = "Los pasos, en orden.")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Los pasos, en orden.")
         List<RecipeStepResponse> steps
 ) {
 }

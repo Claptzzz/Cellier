@@ -8,13 +8,16 @@ import java.math.BigDecimal;
 @Schema(name = "TemplateReportSummary", description = "Resumen del reporte.")
 public record TemplateReportSummary(
 
-        @Schema(description = "Cuántas líneas tiene la plantilla.", example = "12")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Cuántas líneas tiene la plantilla.", example = "12")
         int totalItems,
 
-        @Schema(description = "De cuántas falta algo.", example = "4")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "De cuántas falta algo.", example = "4")
         int missingItems,
 
-        @Schema(description = """
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = """
                 Proporción de líneas cubiertas, con dos decimales. Una plantilla vacía vale \
                 cero: sin líneas no hay nada cubierto que proclamar.""",
                 example = "0.67")
