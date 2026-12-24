@@ -4,8 +4,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { installLocalStorage } from '../../../testing/local-storage';
 import { ThemeService } from '../theme/theme.service';
-import { AuthService, REFRESH_TOKEN_STORAGE_KEY } from './auth.service';
-import type { UserProfile } from './auth.models';
+import { AuthService, REFRESH_LOCK_NAME, REFRESH_TOKEN_STORAGE_KEY } from './auth.service';
+import type { AuthResponse, UserProfile } from './auth.models';
 
 const PERFIL: UserProfile = {
   id: 'u1',
@@ -35,7 +35,132 @@ function setUp() {
   };
 }
 
+function respuesta(sufijo: string): AuthResponse {
+  return {
+    accessToken: `access-${sufijo}`,
+    refreshToken: `refresh-${sufijo}`,
+    expiresIn: 900,
+    user: PERFIL,
+  };
+}
+
+/** jsdom no trae `navigator.locks`: sin instalar uno, lo que se prueba es la degradación. */
+function instalarLocks(locks: Pick<LockManager, 'request'> | undefined): void {
+  Object.defineProperty(navigator, 'locks', { value: locks, configurable: true });
+}
+
+/** Deja correr las promesas pendientes del bloqueo. */
+const vaciarCola = () => new Promise((resolve) => setTimeout(resolve));
+
 describe('AuthService', () => {
+  describe('refresh con varias pestañas', () => {
+    afterEach(() => instalarLocks(undefined));
+
+    it('sin navigator.locks relee localStorage y canjea el token que guardó otra pestaña', () => {
+      const { auth, http } = setUp();
+      localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, 'refresh-de-otra-pestana');
+
+      auth.refresh().subscribe();
+
+      const peticion = http.expectOne('/api/v1/auth/refresh');
+      expect(peticion.request.body).toEqual({ refreshToken: 'refresh-de-otra-pestana' });
+      peticion.flush(respuesta('nuevo'));
+      expect(localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY)).toBe('refresh-nuevo');
+    });
+
+    it('lee el token al conseguir el bloqueo, no al pedirlo, y lo suelta con el nuevo ya guardado', async () => {
+      const { auth, http } = setUp();
+      let conceder!: () => void;
+      let guardadoAlSoltar: string | null = null;
+      const request = vi.fn(async (_nombre: string, tarea: () => Promise<unknown>) => {
+        await new Promise<void>((resolve) => (conceder = resolve));
+        const resultado = await tarea();
+        guardadoAlSoltar = localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY);
+        return resultado;
+      });
+      instalarLocks({ request } as unknown as LockManager);
+
+      auth.refresh().subscribe();
+      await vaciarCola();
+      expect(request).toHaveBeenCalledWith(REFRESH_LOCK_NAME, expect.any(Function));
+      http.expectNone('/api/v1/auth/refresh');
+
+      // Mientras esperaba, la pestaña que tenía el bloqueo rotó el token.
+      localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, 'refresh-de-otra-pestana');
+      conceder();
+      await vaciarCola();
+
+      const peticion = http.expectOne('/api/v1/auth/refresh');
+      expect(peticion.request.body).toEqual({ refreshToken: 'refresh-de-otra-pestana' });
+      peticion.flush(respuesta('nuevo'));
+      await vaciarCola();
+      expect(guardadoAlSoltar).toBe('refresh-nuevo');
+    });
+
+    it('si el navegador niega el bloqueo canjea igualmente', async () => {
+      const { auth, http } = setUp();
+      const request = () => Promise.reject(new DOMException('no', 'SecurityError'));
+      instalarLocks({ request } as unknown as LockManager);
+
+      auth.refresh().subscribe();
+      await vaciarCola();
+
+      http.expectOne('/api/v1/auth/refresh').flush(respuesta('nuevo'));
+      await vaciarCola();
+      expect(auth.accessToken()).toBe('access-nuevo');
+    });
+
+    it('un canje que falla con el bloqueo no se repite', async () => {
+      const { auth, http } = setUp();
+      const request = (_nombre: string, tarea: () => Promise<unknown>) => tarea();
+      instalarLocks({ request } as unknown as LockManager);
+      let fallo: unknown;
+
+      auth.refresh().subscribe({ error: (e) => (fallo = e) });
+      await vaciarCola();
+      http.expectOne('/api/v1/auth/refresh').flush(null, { status: 401, statusText: 'Unauthorized' });
+      await vaciarCola();
+
+      expect(fallo).toBeTruthy();
+      http.expectNone('/api/v1/auth/refresh');
+    });
+
+    it('si otra pestaña cerró la sesión no envía el token que ésta recuerda', () => {
+      const { auth, http } = setUp();
+      localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
+      let fallo: unknown;
+
+      auth.refresh().subscribe({ error: (e) => (fallo = e) });
+
+      http.expectNone('/api/v1/auth/refresh');
+      expect(fallo).toBeTruthy();
+    });
+
+    it('con el almacenamiento bloqueado sigue usando el token de memoria', () => {
+      const { auth, http } = setUp();
+      const bloqueado = vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
+        throw new DOMException('no', 'SecurityError');
+      });
+      try {
+        auth.refresh().subscribe();
+        const peticion = http.expectOne('/api/v1/auth/refresh');
+        expect(peticion.request.body).toEqual({ refreshToken: 'refresh-de-prueba' });
+      } finally {
+        bloqueado.mockRestore();
+      }
+    });
+
+    it('cerrar sesión revoca el token vigente, no el que ésta recuerda', () => {
+      const { auth, http } = setUp();
+      localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, 'refresh-de-otra-pestana');
+
+      auth.logout();
+
+      const peticion = http.expectOne('/api/v1/auth/logout');
+      expect(peticion.request.body).toEqual({ refreshToken: 'refresh-de-otra-pestana' });
+    });
+  });
+
   describe('updateProfile', () => {
     it('envía sólo los campos indicados y actualiza el perfil en memoria', () => {
       const { auth, http } = setUp();

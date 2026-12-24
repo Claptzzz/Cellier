@@ -112,6 +112,43 @@ describe('authInterceptor', () => {
     }
   });
 
+  it('con el bloqueo entre pestañas, tres 401 también piden un solo canje y se reintentan', async () => {
+    // Un bloqueo que tarda en concederse: es cuando se encolan las demás peticiones.
+    let conceder!: () => void;
+    const request = vi.fn(async (_nombre: string, tarea: () => Promise<unknown>) => {
+      await new Promise<void>((resolve) => (conceder = resolve));
+      return tarea();
+    });
+    Object.defineProperty(navigator, 'locks', { value: { request }, configurable: true });
+    try {
+      auth['accessTokenSignal'].set('access-caducado');
+      const rutas = ['/api/v1/me', '/api/v1/pantry', '/api/v1/templates'];
+      const recibidas: string[] = [];
+      for (const url of rutas) {
+        http.get(url).subscribe(() => recibidas.push(url));
+      }
+      for (const url of rutas) {
+        mock.expectOne(url).flush(null, { status: 401, statusText: 'Unauthorized' });
+      }
+
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(request).toHaveBeenCalledTimes(1);
+      conceder();
+      await new Promise((resolve) => setTimeout(resolve));
+      mock.expectOne('/api/v1/auth/refresh').flush(authResponse('nuevo'));
+      await new Promise((resolve) => setTimeout(resolve));
+
+      for (const url of rutas) {
+        const reintento = mock.expectOne(url);
+        expect(reintento.request.headers.get('Authorization')).toBe('Bearer access-nuevo');
+        reintento.flush({});
+      }
+      expect(recibidas.sort()).toEqual([...rutas].sort());
+    } finally {
+      Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true });
+    }
+  });
+
   it('si el refresh falla limpia la sesión y no reintenta', () => {
     auth['accessTokenSignal'].set('access-caducado');
     let fallo: unknown = null;
