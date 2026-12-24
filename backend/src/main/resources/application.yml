@@ -72,6 +72,10 @@ cellier:
       access-token-ttl: PT15M
     refresh-token:
       ttl: P30D
+      # Ventana de gracia: durante este tiempo desde su canje, un refresh token ya usado
+      # devuelve el MISMO par en vez de contar como reuso. 0 la desactiva.
+      # El porque esta en docs/reglas-sesion.md.
+      reuse-grace: ${REFRESH_TOKEN_REUSE_GRACE:60s}
 
 springdoc:
   api-docs:
@@ -193,7 +197,7 @@ logging:
     com.cellier: ${LOG_LEVEL_CELLIER:INFO}
     root: WARN
     # root: WARN silenciaba a Flyway, que informa en INFO. En el primer despliegue contra
-    # una base vacia ese es justo el log que hace falta leer: que aplique de V1 a V6 y
+    # una base vacia ese es justo el log que hace falta leer: que aplique de V1 a V7 y
     # cuantos milisegundos tardo. dev y test ya lo tenian; prod no.
     org.flywaydb: INFO
 

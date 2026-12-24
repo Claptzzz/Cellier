@@ -7,9 +7,11 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.CreationTimestamp;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -39,6 +41,18 @@ public class RefreshToken {
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
+    /** Cuándo se canjeó por otro. Nulo si sigue vivo o si se revocó sin canjearlo. */
+    @Column(name = "rotated_at")
+    private Instant rotatedAt;
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "replaced_by_id")
+    private RefreshToken replacedBy;
+
+    /** El par que se emitió al canjearlo, cifrado con una clave que no está en la base. */
+    @Column(name = "replay_pair")
+    private byte[] replayPair;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -63,6 +77,19 @@ public class RefreshToken {
         }
     }
 
+    /** Lo canjea por {@code successor}: queda revocado y recuerda qué se emitió a cambio. */
+    public void rotateTo(RefreshToken successor, byte[] sealedPair, Instant at) {
+        revoke(at);
+        this.rotatedAt = at;
+        this.replacedBy = successor;
+        this.replayPair = sealedPair;
+    }
+
+    /** Si se canjeó hace menos de {@code grace}. Con una ventana de cero nunca es cierto. */
+    public boolean rotatedWithin(Duration grace, Instant now) {
+        return rotatedAt != null && now.isBefore(rotatedAt.plus(grace));
+    }
+
     public boolean isUsable(Instant now) {
         return revokedAt == null && expiresAt.isAfter(now);
     }
@@ -85,6 +112,18 @@ public class RefreshToken {
 
     public Instant getRevokedAt() {
         return revokedAt;
+    }
+
+    public Instant getRotatedAt() {
+        return rotatedAt;
+    }
+
+    public RefreshToken getReplacedBy() {
+        return replacedBy;
+    }
+
+    public byte[] getReplayPair() {
+        return replayPair;
     }
 
     public Instant getCreatedAt() {

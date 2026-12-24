@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -32,6 +33,7 @@ class TokenServiceTest {
 
     private static final String ISSUER = "https://cellier.app";
     private static final String SECRET = "un-secreto-de-pruebas-con-mas-de-32-bytes-de-longitud";
+    private static final Duration GRACE = Duration.ofSeconds(60);
     private static final Instant T0 = Instant.parse("2026-08-24T12:00:00Z");
 
     private Map<String, RefreshToken> store;
@@ -56,7 +58,7 @@ class TokenServiceTest {
                         Duration.ofHours(1),
                         Duration.ofSeconds(60)),
                 new AuthProperties.Jwt(ISSUER, SECRET, accessTtl),
-                new AuthProperties.RefreshToken(Duration.ofDays(30)));
+                new AuthProperties.RefreshToken(Duration.ofDays(30), GRACE));
         return new TokenService(refreshTokens, properties, clock);
     }
 
@@ -154,7 +156,7 @@ class TokenServiceTest {
                     new AuthProperties.Google("x", "https://example.test/jwks", List.of("https://accounts.google.com"),
                             Duration.ofHours(1), Duration.ofSeconds(60)),
                     new AuthProperties.Jwt(ISSUER, "OTRO-secreto-distinto-de-mas-de-32-bytes-aqui", Duration.ofMinutes(15)),
-                    new AuthProperties.RefreshToken(Duration.ofDays(30)));
+                    new AuthProperties.RefreshToken(Duration.ofDays(30), GRACE));
             TokenService conOtraClave = new TokenService(refreshTokens, otras, clock);
 
             assertThatThrownBy(() -> conOtraClave.decodeAccessToken(ajeno))
@@ -199,15 +201,41 @@ class TokenServiceTest {
     }
 
     @Nested
+    @DisplayName("cifrado del par emitido")
+    class CifradoDelPar {
+
+        @Test
+        @DisplayName("lo guardado no contiene el par en claro, y solo lo abre el token viejo")
+        void soloLoAbreElTokenViejo() {
+            TokenService service = service();
+            IssuedTokens original = service.issueFor(user);
+            IssuedTokens rotado = service.rotate(original.refreshToken());
+            RefreshToken fila = store.get(TokenService.hash(original.refreshToken()));
+
+            assertThat(new String(fila.getReplayPair(), StandardCharsets.ISO_8859_1))
+                    .doesNotContain(rotado.refreshToken())
+                    .doesNotContain(rotado.accessToken());
+
+            ReplayCipher cipher = new ReplayCipher();
+            assertThat(cipher.open(original.refreshToken(), fila.getReplayPair()).refreshToken())
+                    .isEqualTo(rotado.refreshToken());
+            // Lo que sí está en la base, el hash, no sirve como clave.
+            assertThatThrownBy(() -> cipher.open(fila.getTokenHash(), fila.getReplayPair()))
+                    .isInstanceOf(IllegalStateException.class);
+        }
+    }
+
+    @Nested
     @DisplayName("reutilización y revocación")
     class Revocacion {
 
         @Test
-        @DisplayName("reutilizar un refresh token ya gastado falla")
+        @DisplayName("reutilizar un refresh token ya gastado falla en cuanto se cumple la ventana de gracia")
         void reutilizarFalla() {
             TokenService service = service();
             IssuedTokens original = service.issueFor(user);
             service.rotate(original.refreshToken());
+            clock.advance(GRACE);
 
             assertThatThrownBy(() -> service.rotate(original.refreshToken()))
                     .isInstanceOf(UnauthorizedException.class)
@@ -221,6 +249,7 @@ class TokenServiceTest {
             IssuedTokens sesionA = service.issueFor(user);
             IssuedTokens sesionB = service.issueFor(user);
             IssuedTokens rotadaA = service.rotate(sesionA.refreshToken());
+            clock.advance(GRACE);
 
             assertThatThrownBy(() -> service.rotate(sesionA.refreshToken()))
                     .isInstanceOf(UnauthorizedException.class);
@@ -278,7 +307,7 @@ class TokenServiceTest {
             store.put(token.getTokenHash(), token);
             return token;
         });
-        when(repository.findByTokenHash(anyString())).thenAnswer(invocation ->
+        when(repository.findByTokenHashForUpdate(anyString())).thenAnswer(invocation ->
                 Optional.ofNullable(store.get(invocation.<String>getArgument(0))));
         when(repository.revokeAllForUser(any(UUID.class), any(Instant.class))).thenAnswer(invocation -> {
             UUID userId = invocation.getArgument(0);

@@ -11,6 +11,10 @@ incidente; no vuelvas a caer. Las del frontend web están contadas con más deta
   Se resuelve partiendo la consulta, no con `is null`. Con más de dos filtros, Specification.
 - Hibernate emite los INSERT antes que los DELETE en la misma descarga: reemplazar una
   colección hija choca contra el índice único. Reconcilia en vez de vaciar y rellenar.
+- Una excepción que sale de un `@Transactional` deshace lo que se escribió antes de lanzarla.
+  Escribir y rechazar en el mismo caso de uso (revocar sesiones y responder 401) necesita
+  `noRollbackFor` en **todos** los métodos transaccionales que atraviesa la excepción. Un
+  repositorio falso no lo detecta: hay que mirar la fila en PostgreSQL.
 - Una aserción sobre el cuerpo sin comprobar antes el status manda a buscar al sitio
   equivocado. `TestConventionsTest` lo comprueba sobre el código fuente; respétalo.
 

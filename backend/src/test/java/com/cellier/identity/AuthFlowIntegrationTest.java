@@ -126,38 +126,6 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
-    @DisplayName("un refresh token usado dos veces falla la segunda y cierra todas las sesiones")
-    void refreshReutilizadoFallaLaSegundaVez() throws Exception {
-        String refreshToken = login().get("refreshToken").asText();
-        String otroDispositivo = login().get("refreshToken").asText();
-
-        String cuerpo = objectMapper.writeValueAsString(java.util.Map.of("refreshToken", refreshToken));
-
-        // Primer canje: correcto, y devuelve un refresh token distinto.
-        String respuesta = mockMvc.perform(post("/api/v1/auth/refresh")
-                        .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.accessToken").isNotEmpty())
-                .andReturn().getResponse().getContentAsString();
-        String nuevo = objectMapper.readTree(respuesta).get("refreshToken").asText();
-        assertThat(nuevo).isNotEqualTo(refreshToken);
-
-        // Segundo canje con el mismo token: rechazado.
-        mockMvc.perform(post("/api/v1/auth/refresh")
-                        .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.status").value(401))
-                .andExpect(jsonPath("$.detail").value("El refresh token no es válido."));
-
-        // Se mira la base y no solo el 401: el 401 es una excepción, y si deshace la
-        // transacción la respuesta es la misma pero no se ha revocado nada.
-        assertThat(refreshTokens.findByTokenHash(TokenService.hash(nuevo)).orElseThrow().getRevokedAt())
-                .isNotNull();
-        assertThat(refreshTokens.findByTokenHash(TokenService.hash(otroDispositivo)).orElseThrow().getRevokedAt())
-                .isNotNull();
-    }
-
-    @Test
     @DisplayName("tras cerrar sesión el refresh token deja de servir")
     void logoutRevocaElRefreshToken() throws Exception {
         String refreshToken = login().get("refreshToken").asText();

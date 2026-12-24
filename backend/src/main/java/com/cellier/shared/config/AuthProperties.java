@@ -4,11 +4,14 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import org.hibernate.validator.constraints.time.DurationMin;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.boot.convert.DurationUnit;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 /**
@@ -54,10 +57,15 @@ public record AuthProperties(
     }
 
     /**
-     * @param ttl vigencia del refresh token opaco
+     * @param ttl        vigencia del refresh token opaco
+     * @param reuseGrace cuánto tiempo, desde que se canjeó, un refresh token ya usado sigue
+     *                   devolviendo el mismo par en vez de contar como reuso. Cero la desactiva.
+     *                   Un número sin unidad son segundos (Spring los leería como milisegundos)
      */
     public record RefreshToken(
-            @DefaultValue("P30D") Duration ttl
+            @DefaultValue("P30D") Duration ttl,
+            @DefaultValue("PT60S") @DurationUnit(ChronoUnit.SECONDS) @DurationMin @NotNull
+            Duration reuseGrace
     ) {
     }
 }

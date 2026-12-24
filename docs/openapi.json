@@ -2914,7 +2914,7 @@
           "Autenticación"
         ],
         "summary": "Renovar el par de tokens",
-        "description": "Canjea un refresh token vigente por un par nuevo.\n\nLos hogares que devuelve se releen de la base de datos, no se copian de la\nrespuesta del inicio de sesión: es así como una sesión abierta descubre que\na su usuario lo expulsaron de un hogar o lo ascendieron a administrador.\n\n**Los refresh token rotan**: el que se presenta queda revocado en la misma\noperación. Reutilizar uno ya gastado devuelve 401 y, por precaución, revoca\ntodas las sesiones vivas del usuario, porque indica que el token circula\nfuera del cliente legítimo.\n\nEndpoint público: se autentica con el propio refresh token, no con `Authorization`.\n",
+        "description": "Canjea un refresh token vigente por un par nuevo.\n\nLos hogares que devuelve se releen de la base de datos, no se copian de la\nrespuesta del inicio de sesión: es así como una sesión abierta descubre que\na su usuario lo expulsaron de un hogar o lo ascendieron a administrador.\n\n**Los refresh token rotan**: el que se presenta queda revocado en la misma\noperación.\n\n**Ventana de gracia.** Si el mismo token se vuelve a presentar poco después\nde canjearlo (60 segundos por defecto), la respuesta trae el **mismo par** que\nla primera vez, con el `expiresIn` que le quede. Es para el cliente que canjeó\nel token y se cerró antes de guardar la respuesta: puede reintentar con el\nviejo sin perder la sesión.\n\nFuera de esa ventana, o si el par nuevo ya se usó, reutilizar un token gastado\ndevuelve 401 y, por precaución, revoca todas las sesiones vivas del usuario,\nporque indica que el token circula fuera del cliente legítimo.\n\nEndpoint público: se autentica con el propio refresh token, no con `Authorization`.\n",
         "operationId": "refresh",
         "requestBody": {
           "content": {
@@ -2975,7 +2975,7 @@
             }
           },
           "401": {
-            "description": "El refresh token no existe, ya se usó, se revocó o caducó.",
+            "description": "El refresh token no existe, se revocó, caducó o se reutilizó fuera de la ventana de gracia.",
             "content": {
               "application/problem+json": {
                 "schema": {

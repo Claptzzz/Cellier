@@ -44,7 +44,8 @@ import java.util.HexFormat;
  *
  * <p>Cada refresh **rota**: el token presentado se revoca en la misma transacción en que se
  * emite el nuevo. Reutilizar uno ya gastado falla, que es la señal de que alguien copió el
- * token.
+ * token. La excepción es la ventana de gracia, para el cliente que canjeó y murió antes de
+ * guardar la respuesta: ver {@code docs/reglas-sesion.md}.
  */
 @Service
 public class TokenService {
@@ -64,6 +65,7 @@ public class TokenService {
     private final AuthProperties properties;
     private final Clock clock;
     private final SecureRandom secureRandom = new SecureRandom();
+    private final ReplayCipher replayCipher = new ReplayCipher();
     private final JwtEncoder encoder;
     private final JwtDecoder decoder;
 
@@ -95,24 +97,31 @@ public class TokenService {
         Duration accessTtl = properties.jwt().accessTokenTtl();
 
         String accessToken = encodeAccessToken(user, now, accessTtl);
-        String refreshToken = newRefreshToken(user, now);
+        NewRefreshToken refreshToken = newRefreshToken(user, now);
 
-        return new IssuedTokens(accessToken, refreshToken, accessTtl.toSeconds(), user);
+        return new IssuedTokens(accessToken, refreshToken.value(), accessTtl.toSeconds(), user);
     }
 
     /**
      * Canjea un refresh token por un par nuevo y revoca el presentado.
      *
-     * @throws UnauthorizedException si el token no existe, ya se usó, se revocó o caducó. No
-     *                               deshace la transacción: en el caso del reuso, la revocación
-     *                               de las sesiones tiene que quedar.
+     * <p>Si el token ya se canjeó hace menos de {@code reuse-grace} y su sucesor sigue sin
+     * usar, devuelve el mismo par que entonces, sin emitir ni revocar nada.
+     *
+     * @throws UnauthorizedException si el token no existe, se revocó, caducó o se reutilizó
+     *                               fuera de la ventana. No deshace la transacción: en el caso
+     *                               del reuso, la revocación de las sesiones tiene que quedar.
      */
     @Transactional(noRollbackFor = UnauthorizedException.class)
     public IssuedTokens rotate(String presentedRefreshToken) {
         Instant now = clock.instant();
 
-        RefreshToken stored = refreshTokens.findByTokenHash(hash(presentedRefreshToken))
+        RefreshToken stored = refreshTokens.findByTokenHashForUpdate(hash(presentedRefreshToken))
                 .orElseThrow(() -> new UnauthorizedException("El refresh token no es válido."));
+
+        if (isReplayable(stored, now)) {
+            return replay(stored, presentedRefreshToken, now);
+        }
 
         if (!stored.isUsable(now)) {
             // Presentar un token ya revocado suele significar que hay una copia circulando:
@@ -130,23 +139,59 @@ public class TokenService {
             throw new UnauthorizedException("La cuenta ya no está activa.");
         }
 
-        stored.revoke(now);
-
         Duration accessTtl = properties.jwt().accessTokenTtl();
         String accessToken = encodeAccessToken(user, now, accessTtl);
-        String refreshToken = newRefreshToken(user, now);
+        NewRefreshToken successor = newRefreshToken(user, now);
 
-        return new IssuedTokens(accessToken, refreshToken, accessTtl.toSeconds(), user);
+        stored.rotateTo(
+                successor.stored(),
+                replayCipher.seal(presentedRefreshToken,
+                        new ReplayCipher.Pair(accessToken, successor.value())),
+                now);
+
+        return new IssuedTokens(accessToken, successor.value(), accessTtl.toSeconds(), user);
+    }
+
+    /**
+     * El sucesor tiene que seguir vivo. Si ya se canjeó, el cliente recibió el par y presentar
+     * otra vez el viejo es reuso de verdad; si se revocó (logout, baja de cuenta), la ventana no
+     * puede resucitar la sesión.
+     */
+    private boolean isReplayable(RefreshToken stored, Instant now) {
+        return stored.rotatedWithin(properties.refreshToken().reuseGrace(), now)
+                && stored.getReplacedBy().isUsable(now)
+                && stored.getUser().isActive();
+    }
+
+    private IssuedTokens replay(RefreshToken stored, String presentedRefreshToken, Instant now) {
+        ReplayCipher.Pair pair = replayCipher.open(presentedRefreshToken, stored.getReplayPair());
+        log.debug("Refresh token repetido dentro de la ventana de gracia para el usuario {}",
+                stored.getUser().getId());
+
+        // El access token es el de entonces, así que le queda menos vida que a uno recién hecho.
+        Instant accessExpiresAt = stored.getRotatedAt().plus(properties.jwt().accessTokenTtl());
+        long expiresIn = Math.max(0, Duration.between(now, accessExpiresAt).toSeconds());
+        return new IssuedTokens(pair.accessToken(), pair.refreshToken(), expiresIn, stored.getUser());
     }
 
     /**
      * Revoca un refresh token. Es idempotente y silencioso a propósito: cerrar sesión con un
      * token ya inválido no debe delatar si ese token existió alguna vez.
+     *
+     * <p>Si el token se acaba de canjear, cierra también a su sucesor: el cliente que cierra
+     * sesión con el viejo es el que nunca llegó a guardar el nuevo, y dejarlo vivo permitiría
+     * recuperar la sesión cerrada mientras dure la ventana.
      */
     @Transactional
     public void revoke(String presentedRefreshToken) {
-        refreshTokens.findByTokenHash(hash(presentedRefreshToken))
-                .ifPresent(token -> token.revoke(clock.instant()));
+        Instant now = clock.instant();
+        refreshTokens.findByTokenHashForUpdate(hash(presentedRefreshToken))
+                .ifPresent(token -> {
+                    if (token.rotatedWithin(properties.refreshToken().reuseGrace(), now)) {
+                        refreshTokens.revokeIfAlive(token.getReplacedBy().getId(), now);
+                    }
+                    token.revoke(now);
+                });
     }
 
     /**
@@ -177,13 +222,18 @@ public class TokenService {
         return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }
 
-    private String newRefreshToken(User user, Instant now) {
+    /** El valor en claro, que solo va al cliente, junto a la fila que guarda su hash. */
+    private record NewRefreshToken(String value, RefreshToken stored) {
+    }
+
+    private NewRefreshToken newRefreshToken(User user, Instant now) {
         byte[] raw = new byte[REFRESH_TOKEN_BYTES];
         secureRandom.nextBytes(raw);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
 
-        refreshTokens.save(RefreshToken.issue(user, hash(token), now.plus(properties.refreshToken().ttl())));
-        return token;
+        RefreshToken stored = refreshTokens.save(
+                RefreshToken.issue(user, hash(token), now.plus(properties.refreshToken().ttl())));
+        return new NewRefreshToken(token, stored);
     }
 
     /** SHA-256 en hexadecimal. Es lo único que llega a la base de datos. */

@@ -73,6 +73,17 @@ class DatabaseCleanerTest {
         }
 
         @Test
+        @DisplayName("una tabla que se referencia a sí misma no impone orden")
+        void autorreferenciaNoRevienta() {
+            var fk = new DatabaseCleaner.ForeignKey(
+                    "refresh_tokens", "fk_refresh_tokens_replaced_by", "refresh_tokens");
+
+            assertThatCode(() -> DatabaseCleaner.verifyOrderRespectsForeignKeys(
+                    List.of("refresh_tokens", "users"), List.of(fk)))
+                    .doesNotThrowAnyException();
+        }
+
+        @Test
         @DisplayName("una tabla que la lista no cubre no revienta aquí: ya reventó en Cobertura")
         void tablaFueraDeLaListaSeIgnoraEnEsteChequeo() {
             var fk = new DatabaseCleaner.ForeignKey(
