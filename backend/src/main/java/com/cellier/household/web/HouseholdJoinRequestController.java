@@ -136,6 +136,7 @@ public class HouseholdJoinRequestController {
     }
 
     @Operation(
+            operationId = "listHouseholdJoinRequests",
             summary = "Listar las solicitudes del hogar",
             description = """
                     Las solicitudes dirigidas a este hogar, con los datos de quien las envía.
@@ -178,6 +179,7 @@ public class HouseholdJoinRequestController {
     }
 
     @Operation(
+            operationId = "approveJoinRequest",
             summary = "Aprobar una solicitud",
             description = """
                     Acepta a la persona y **crea su membresía en la misma operación**, con rol
@@ -224,6 +226,7 @@ public class HouseholdJoinRequestController {
     }
 
     @Operation(
+            operationId = "rejectJoinRequest",
             summary = "Rechazar una solicitud",
             description = """
                     Deniega la entrada. No crea ninguna membresía y **no cierra la puerta para

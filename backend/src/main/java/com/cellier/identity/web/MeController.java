@@ -106,6 +106,7 @@ public class MeController {
     }
 
     @Operation(
+            operationId = "getMyProfile",
             summary = "Obtener el perfil propio",
             description = """
                     Devuelve el perfil del usuario que acredita el access token, junto con los
@@ -130,6 +131,7 @@ public class MeController {
     }
 
     @Operation(
+            operationId = "updateMyProfile",
             summary = "Actualizar el perfil propio",
             description = """
                     Actualización parcial: los campos que no se envíen se dejan intactos.
@@ -157,6 +159,7 @@ public class MeController {
     }
 
     @Operation(
+            operationId = "exportMyData",
             summary = "Exportar mis datos",
             description = """
                     Descarga los datos personales del usuario en JSON: perfil y hogares a los
@@ -181,6 +184,7 @@ public class MeController {
     }
 
     @Operation(
+            operationId = "deleteMyAccount",
             summary = "Eliminar la cuenta propia",
             description = """
                     Baja definitiva: anonimiza el correo y el nombre, revoca todas las sesiones

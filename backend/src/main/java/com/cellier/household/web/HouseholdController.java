@@ -137,6 +137,7 @@ public class HouseholdController {
     }
 
     @Operation(
+            operationId = "listMyHouseholds",
             summary = "Listar mis hogares",
             description = """
                     Los hogares a los que pertenece el usuario autenticado, con su rol en cada
@@ -163,6 +164,7 @@ public class HouseholdController {
     }
 
     @Operation(
+            operationId = "createHousehold",
             summary = "Crear un hogar",
             description = """
                     Crea el hogar y deja a quien lo crea dentro como **administrador**, en la
@@ -192,6 +194,7 @@ public class HouseholdController {
     }
 
     @Operation(
+            operationId = "getHousehold",
             summary = "Ver un hogar",
             description = """
                     Detalle del hogar. Lo puede consultar cualquier miembro, con rol
@@ -224,6 +227,7 @@ public class HouseholdController {
     }
 
     @Operation(
+            operationId = "renameHousehold",
             summary = "Renombrar un hogar",
             description = "Cambia el nombre del hogar. Solo un administrador puede hacerlo.")
     @ApiResponses({
@@ -260,6 +264,7 @@ public class HouseholdController {
     }
 
     @Operation(
+            operationId = "deleteHousehold",
             summary = "Eliminar un hogar",
             description = """
                     Borra el hogar **y todo su contenido**: membresías, solicitudes de ingreso
@@ -293,6 +298,7 @@ public class HouseholdController {
     }
 
     @Operation(
+            operationId = "regenerateHouseholdJoinCode",
             summary = "Regenerar el código de ingreso",
             description = """
                     Emite un código nuevo y **anula el anterior en el acto**: quien lo tuviera

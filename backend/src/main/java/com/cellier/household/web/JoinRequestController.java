@@ -132,6 +132,7 @@ public class JoinRequestController {
     }
 
     @Operation(
+            operationId = "createJoinRequest",
             summary = "Pedir entrar en un hogar",
             description = """
                     Envía el código de un hogar y deja una solicitud **pendiente**. No concede
@@ -173,6 +174,7 @@ public class JoinRequestController {
     }
 
     @Operation(
+            operationId = "listMyJoinRequests",
             summary = "Ver mis solicitudes",
             description = """
                     Todas las solicitudes que ha enviado el usuario autenticado, en cualquier
@@ -198,6 +200,7 @@ public class JoinRequestController {
     }
 
     @Operation(
+            operationId = "cancelJoinRequest",
             summary = "Cancelar una solicitud propia",
             description = """
                     Retira una solicitud que sigue pendiente. **Solo puede cancelarla quien la

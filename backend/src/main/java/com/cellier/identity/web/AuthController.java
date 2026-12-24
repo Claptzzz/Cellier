@@ -91,6 +91,7 @@ public class AuthController {
     }
 
     @Operation(
+            operationId = "loginWithGoogle",
             summary = "Iniciar sesión con Google",
             description = """
                     Valida el ID token contra el JWKS de Google (firma, emisor, audiencia,
@@ -128,6 +129,7 @@ public class AuthController {
     }
 
     @Operation(
+            operationId = "refreshTokens",
             summary = "Renovar el par de tokens",
             description = """
                     Canjea un refresh token vigente por un par nuevo.
@@ -173,6 +175,7 @@ public class AuthController {
     }
 
     @Operation(
+            operationId = "logout",
             summary = "Cerrar sesión",
             description = """
                     Revoca el refresh token indicado. El access token que siga vivo caduca por

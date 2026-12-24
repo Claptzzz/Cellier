@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class HealthController {
 
     @Operation(
+            operationId = "getHealth",
             summary = "Comprobar que la API responde",
             description = """
                     Devuelve el estado del servicio. Es un endpoint público: no requiere token.

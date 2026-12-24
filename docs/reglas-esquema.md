@@ -1,7 +1,7 @@
 # Reglas del esquema
 
 - **Ámbito:** `backend/src/main/resources/db/migration`
-- **Actualizado:** 2026-09-07
+- **Actualizado:** 2026-12-24
 
 Invariantes que valen para **todas** las migraciones, no sólo para la que las introdujo.
 Léelas antes de escribir una tabla nueva.
@@ -148,3 +148,50 @@ por parámetro y se olvidan en el siguiente.
 combinaciones. Cuando pasen de dos, la salida no es volver al `is null`, sino una
 especificación (`Specification<T>` de Spring Data), que construye el `where` sin parámetros
 fantasma.
+
+## 7. Las migraciones solo amplían
+
+> **Una migración añade: columnas nuevas que admiten nulos, tablas nuevas, índices. Borrar o
+> renombrar se hace en dos pasos, en despliegues distintos, cuando ya ninguna versión en marcha
+> lo usa.**
+
+**Por qué.** Azure Container Apps express tiene una sola revisión, así que la única vuelta atrás
+es redesplegar el SHA anterior ([infra/README.md](../infra/README.md)). La imagen vuelve, pero la
+base no: Flyway no deshace migraciones. La versión vieja arranca sobre el esquema **nuevo**, y
+solo funciona si ese esquema le sigue sirviendo. Es el equivalente en la base de la regla 19 de
+[CLAUDE.md](../CLAUDE.md) para la API: allí el cliente viejo es la app instalada; aquí, el JAR
+anterior.
+
+**Qué tolera la versión vieja.** Comprobado el 2026-12-24 con el JAR anterior a V7 sobre una base
+en V7: Flyway solo avisa (`Schema "public" has a version (7) that is newer than the latest
+available migration (6)`), `ddl-auto=validate` no mira las columnas que sobran, y las sesiones
+siguieron renovando. Lo que no tolera es que **falte** algo que sus entidades mapean: con
+`validate`, ni siquiera arranca.
+
+### Borrar, en dos despliegues
+
+1. **Dejar de usarla.** El código deja de leerla y de escribirla. Si era `NOT NULL` sin valor por
+   defecto, la misma migración le quita el `NOT NULL`: si no, los `INSERT` que ya no la mencionan
+   fallan.
+2. **Borrarla**, en un despliegue posterior. Volver atrás desde aquí lleva al paso 1, que ya no
+   la usaba.
+
+«Ninguna versión en marcha» incluye **la versión a la que se volvería**. Borrar en el mismo
+despliegue que deja de usarla parece correcto y rompe la vuelta atrás.
+
+### Renombrar
+
+Es añadir la nueva y borrar la vieja. El primer paso añade la columna, copia los datos y escribe
+en las dos; mientras escriba en la vieja, la sigue usando, así que hace falta otro despliegue que
+deje de hacerlo antes de borrarla.
+
+### Lo que parece ampliar y no siempre lo es
+
+| Cambio | Cuándo rompe a la versión vieja |
+|---|---|
+| Índice `UNIQUE`, `CHECK` o clave foránea nuevos | Si la versión vieja escribe filas que no los cumplen. Sobre columnas nuevas que quedan nulas no hay problema: es el caso de V7 |
+| Columna nueva `NOT NULL` | Los `INSERT` de la versión vieja no la mencionan y fallan. Primero admite nulos |
+| Valor nuevo en un `CHECK` de dominio (`status`, `type`…) | Arranca, pero falla al leer una fila con un valor que su enum no conoce. Se despliega primero el código que lo entiende y después el que lo escribe |
+
+**Cómo se comprueba.** Con la base migrada y con datos escritos por el JAR nuevo, se arranca el
+JAR de `main` y se recorre lo que toca la migración.

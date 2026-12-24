@@ -535,6 +535,12 @@ nadie lo viera.
 ./infra/desplegar.sh <sha anterior>
 ```
 
+Vuelve la imagen, no la base: el esquema se queda en la última migración. Por eso las
+migraciones solo amplían
+([reglas-esquema.md, sección 7](../docs/reglas-esquema.md#7-las-migraciones-solo-amplían)). El
+aviso de Flyway `Schema "public" has a version (N) that is newer than the latest available
+migration` es el esperado tras una vuelta atrás que cruza una migración.
+
 ### Hacer público el paquete de ghcr.io
 
 La Container App descarga la imagen sin credenciales, así que el paquete tiene que ser

@@ -35,7 +35,12 @@ que huela a decidido, búscalo antes en los documentos del índice de abajo.
  7. Las entidades JPA no salen ni entran por los controllers. Siempre DTOs con Bean
     Validation.
  8. El esquema se cambia solo con migraciones Flyway nuevas. Nunca edites una ya aplicada.
-    ddl-auto=validate.
+    ddl-auto=validate. Y las migraciones SOLO AMPLÍAN: columnas nuevas que admiten nulos,
+    tablas nuevas, índices. Borrar o renombrar va en dos pasos, en despliegues distintos,
+    cuando ya no lo usa ni la versión en marcha ni la anterior. Redesplegar el SHA anterior es
+    la única vuelta atrás, y solo funciona si el esquema nuevo sigue sirviendo a la versión
+    vieja. Es la regla 19 aplicada a la base; los casos, en
+    [docs/reglas-esquema.md](docs/reglas-esquema.md), sección 7.
  9. Frontend: Angular standalone, signals, zoneless, control flow nuevo. Sin NgModules, sin
     `any`, sin console.log en el código entregado.
 10. En la web, todo lo visual funciona en 375px y 1440px, en tema claro Y oscuro, y al 200%
@@ -130,13 +135,13 @@ en la raíz de la app, en la banda de nivel y en el estado de la lista.
 |---|---|
 | [docs/reglas-hogares.md](docs/reglas-hogares.md) | R1–R8: invariantes de hogar, roles y solicitudes. Orden de adquisición de bloqueos pesimistas |
 | [docs/reglas-sesion.md](docs/reglas-sesion.md) | S1–S4: rotación del refresh token, ventana de gracia y el escenario del móvil que la motiva |
-| [docs/reglas-esquema.md](docs/reglas-esquema.md) | Invariantes del esquema. La regla de la FK compuesta. La trampa del bytea en consultas con parámetro null |
+| [docs/reglas-esquema.md](docs/reglas-esquema.md) | Invariantes del esquema. La regla de la FK compuesta. La trampa del bytea en consultas con parámetro null. Las migraciones solo amplían |
 | [docs/reglas-despensa.md](docs/reglas-despensa.md) | D1–D12. El invariante del módulo y la distinción entre escritura relativa y absoluta |
 | [docs/reglas-plantillas.md](docs/reglas-plantillas.md) | P1–P5 (más P2b). Por qué parLevel y desiredQuantity no se unifican |
 | [docs/reglas-recetas.md](docs/reglas-recetas.md) | RC1–RC9. Disponibilidad READY/MISSING calculada en la base |
 | [docs/design-system.md](docs/design-system.md) | Doce tokens con sus ratios WCAG más cuatro fondos de estado. Tipografía, radios, elevación, reglas de copy y de campos editables |
 | [docs/arquitectura.md](docs/arquitectura.md), [docs/modelo-datos.md](docs/modelo-datos.md) | Visión del monolito modular y el esquema |
-| [docs/openapi.json](docs/openapi.json) | La especificación OpenAPI versionada: de ella salen los tipos del móvil (regla 20) |
+| [docs/openapi.json](docs/openapi.json) | La especificación OpenAPI versionada: de ella salen los tipos del móvil (regla 20). La regenera `./mvnw verify`; no se edita a mano |
 | [docs/frontend-orden-de-ejecucion.md](docs/frontend-orden-de-ejecucion.md) | Las trampas de framework ya encontradas en la web |
 | [docs/frontend-verificacion.md](docs/frontend-verificacion.md) | Qué afirma cada script del arnés y qué deudas quedan |
 | [docs/adr/](docs/adr/) | ADR 009–020, decisiones formales escritas |

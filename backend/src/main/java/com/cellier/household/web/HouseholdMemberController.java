@@ -151,6 +151,7 @@ public class HouseholdMemberController {
     }
 
     @Operation(
+            operationId = "listHouseholdMembers",
             summary = "Listar los miembros del hogar",
             description = """
                     Las personas del hogar con su rol y su fecha de ingreso. Lo puede consultar
@@ -181,6 +182,7 @@ public class HouseholdMemberController {
     }
 
     @Operation(
+            operationId = "changeHouseholdMemberRole",
             summary = "Cambiar el rol de un miembro",
             description = """
                     Promueve a `ADMIN` o devuelve a `MEMBER`. Solo un administrador puede
@@ -232,6 +234,7 @@ public class HouseholdMemberController {
     }
 
     @Operation(
+            operationId = "removeHouseholdMember",
             summary = "Sacar a alguien del hogar",
             description = """
                     Sirve para dos cosas según a quién apunte `userId`:
