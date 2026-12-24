@@ -14,6 +14,11 @@ Android. Si se contradicen, manda el documento.
 
 ## Pendiente de M0
 
+- **Antes de empezar M0: marcar como `required` los campos de las respuestas** (PR 4, después de
+  la del contrato en CI). Hoy no lo está ninguno, así que los tipos generados saldrían todos
+  opcionales. Se hace en las anotaciones del backend (regla 20) y es un cambio compatible. Solo
+  se marcan los que vienen siempre: las respuestas omiten los nulos, y un campo que puede ser
+  nulo tiene que seguir siendo opcional.
 - **Hoja inferior: `@expo/ui` o `@gorhom/bottom-sheet`.** Se decide en la pasada 1 de M0, con
   evidencia: en los tipos instalados de `@expo/ui` (`node_modules/@expo/ui/.../BottomSheet`,
   versión de Jetpack Compose) comprobar si la hoja de Android acepta **color de fondo**,

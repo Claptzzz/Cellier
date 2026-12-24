@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * El contrato de la API: de aquí sale {@code docs/openapi.json}, y de ese archivo, el cliente
- * móvil.
+ * móvil. Ver docs/politica-compatibilidad-api.md.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -91,8 +91,8 @@ class OpenApiContractTest {
     }
 
     /**
-     * Exporta la especificación en cada build. El archivo se sube en la misma PR que cambia la
-     * API.
+     * Exporta la especificación en cada build. El CI comprueba después que el archivo versionado
+     * es este: si alguien cambia la API y no lo sube, el paso falla.
      */
     @Test
     @DisplayName("exporta la especificación a docs/openapi.json")

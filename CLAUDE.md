@@ -142,6 +142,7 @@ en la raíz de la app, en la banda de nivel y en el estado de la lista.
 | [docs/design-system.md](docs/design-system.md) | Doce tokens con sus ratios WCAG más cuatro fondos de estado. Tipografía, radios, elevación, reglas de copy y de campos editables |
 | [docs/arquitectura.md](docs/arquitectura.md), [docs/modelo-datos.md](docs/modelo-datos.md) | Visión del monolito modular y el esquema |
 | [docs/openapi.json](docs/openapi.json) | La especificación OpenAPI versionada: de ella salen los tipos del móvil (regla 20). La regenera `./mvnw verify`; no se edita a mano |
+| [docs/politica-compatibilidad-api.md](docs/politica-compatibilidad-api.md) | Qué cambio de API es compatible, qué comprueba el CI, qué no puede ver y qué hacer si hay que romper algo (regla 19) |
 | [docs/frontend-orden-de-ejecucion.md](docs/frontend-orden-de-ejecucion.md) | Las trampas de framework ya encontradas en la web |
 | [docs/frontend-verificacion.md](docs/frontend-verificacion.md) | Qué afirma cada script del arnés y qué deudas quedan |
 | [docs/adr/](docs/adr/) | ADR 009–020, decisiones formales escritas |
