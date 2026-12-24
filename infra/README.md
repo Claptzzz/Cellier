@@ -8,8 +8,8 @@ confirmación (regla 21 de `CLAUDE.md`).
 | Recurso | Qué es | Por qué no cuesta |
 |---|---|---|
 | Container App `cellier` | 0,5 vCPU, 1 GiB, de 0 a 1 réplica | Plan de consumo: cada mes y por suscripción son gratis 180 000 vCPU-s, 360 000 GiB-s y 2 millones de peticiones. Con escala a cero solo se consume mientras hay tráfico |
-| Entorno `cellier-env` | Entorno solo de consumo, sin VNet | La gestión del plan solo se cobra con perfiles dedicados o VNet propia, y aquí no hay ninguna de las dos cosas |
-| Log Analytics `cellier-logs` | Logs de la aplicación y del sistema, 30 días | Ver [Logs](#logs-log-analytics-con-tope-diario) |
+| Entorno `cellier-env` | Entorno **express** (`environmentMode: Express`), sin VNet. Azure lo creó así; ver [Logs del sistema: deuda](#logs-del-sistema-deuda) | Express usa el modelo de precios de consumo de Container Apps, sin cuota por entorno (*Azure Container Apps express overview*) |
+| Log Analytics `cellier-logs` | Logs de la consola, 30 días. Los del sistema no llegan | Ver [Logs](#logs-log-analytics-con-tope-diario) |
 | PostgreSQL `cellier-pg-<sufijo>` | Flexible Server, Burstable **B1MS**, PostgreSQL 16, 32 GB | La oferta de 12 meses cubre 750 h/mes de B1MS (un servidor encendido todo el mes son 744 h), 32 GB de almacenamiento y 32 GB de backup |
 
 > **Los 12 meses gratis son para clientes nuevos de Azure** ("new Azure customers only", en
@@ -188,13 +188,27 @@ datos exigiría ejecutar las migraciones con otro, y para este proyecto no compe
 
 | Probe | Ruta | Por qué |
 |---|---|---|
-| Startup | `/actuator/health` | Hasta 110 s (10 de espera inicial + 10 intentos cada 10 s). La JVM con 0,5 vCPU arranca lenta, y el primer arranque aplica las migraciones. Incluye la base: si no conecta, la app no ha arrancado |
-| Readiness | `/actuator/health` | Incluye la base. Si Postgres cae, la réplica deja de recibir tráfico, pero no se reinicia |
+| Startup | `/actuator/health` | Primer sondeo a los 15 s y después cada 5 s, hasta 65 s (15 + 10 × 5). Incluye la base: si no conecta, la app no ha arrancado |
+| Readiness | `/actuator/health` | Cada 2 s. Incluye la base. Si Postgres cae, la réplica sale del balanceo a los 10 s (5 fallos), pero no se reinicia |
 | Liveness | `/actuator/health/liveness` | **Sin** la base. Contra `/actuator/health`, una caída de Postgres de unos segundos reiniciaría el contenedor en bucle, y cada reinicio sería otro arranque en frío |
 
-Las tres rutas son públicas (`SecurityConfig` permite `/actuator/health/**`). La startup se
-comprueba cada 10 s, así que **el arranque en frío medido incluye hasta 10 s de espera entre
-sondeos**. Es un parámetro que se puede ajustar después de medir.
+Las tres rutas son públicas (`SecurityConfig` permite `/actuator/health/**`).
+
+**Por qué estos intervalos.** Una réplica no recibe tráfico hasta que pasan la startup y la
+readiness. Todo lo que tarde el siguiente sondeo después de que Spring esté listo se suma
+al arranque en frío. Antes la startup sondeaba cada 10 s y la readiness cada 5 s: hasta
+unos 15 s de espera. Ahora son 5 s y 2 s.
+
+Container Apps no deja subir `failureThreshold` por encima de 10 ("Maximum value is 10" en
+la referencia de `Microsoft.App/containerApps`). Por eso el margen total es `initialDelay +
+10 × periodo`, y cada segundo menos de periodo es un segundo menos de margen. Con la caché
+AOT, Spring arranca en Azure en 18-21 s desde el primer log del contenedor (logs del
+2026-12-23). Sin ella, en unos 33 s, que es el caso en que la caché deja de encajar. 65 s es
+el doble del peor de los dos. El primer sondeo va a los 15 s porque ninguno anterior puede
+salir bien. Si un arranque supera los 65 s, Container Apps reinicia el contenedor: el
+síntoma es un bucle de reinicios: `restartCount` creciendo en `az containerapp replica show`.
+Los logs del sistema no lo dirían, porque no llegan (ver
+[Logs del sistema: deuda](#logs-del-sistema-deuda)).
 
 ### Caché AOT de arranque
 
@@ -304,9 +318,9 @@ arranque que hizo falta mirar.
 **Cómo verlos.**
 
 ```bash
-# En directo (la réplica tiene que estar viva):
+# En directo (la réplica tiene que estar viva; ojo: pedirlo puede despertar una réplica
+# escalada a cero, así que no lo uses mientras mides un arranque en frío):
 az containerapp logs show -g rg-cellier -n cellier --type console --follow
-az containerapp logs show -g rg-cellier -n cellier --type system --tail 50
 
 # Guardados (pueden tardar varios minutos en aparecer):
 WS=$(az monitor log-analytics workspace show -g rg-cellier -n cellier-logs --query customerId -o tsv)
@@ -314,11 +328,90 @@ az monitor log-analytics query -w "$WS" -o table --analytics-query "
   ContainerAppConsoleLogs_CL
   | where ContainerAppName_s == 'cellier'
   | where TimeGenerated > ago(1h)
-  | project TimeGenerated, RevisionName_s, Log_s
+  | project TimeGenerated, RevisionName_s, ContainerGroupId_g, Log_s
   | order by TimeGenerated asc"
-# Logs del sistema (descarga de imagen, probes, reinicios): ContainerAppSystemLogs_CL,
-# mismas columnas.
 ```
+
+Los logs del sistema (revisiones, descarga de imagen, probes, reinicios) **no llegan**: ver
+la deuda de abajo. Mientras tanto, el estado de una réplica que no arranca se ve con:
+
+```bash
+az containerapp revision list -g rg-cellier -n cellier --all -o table
+az containerapp replica list  -g rg-cellier -n cellier -o json \
+  --query "[].{replica: name, estado: properties.runningState, contenedores: properties.containers[].{listo: ready, reinicios: restartCount, estado: runningState}}"
+```
+
+### Logs del sistema: deuda
+
+**Qué falta.** Los logs del sistema de Container Apps no llegan a Log Analytics, ni se
+pueden ver en directo. La consola sí llega. Una réplica que muere al arrancar deja su traza
+en `ContainerAppConsoleLogs_CL` si la JVM llegó a escribirla, pero no queda el motivo del
+lado de la plataforma: imagen que no se descarga, probe que falla o reinicio.
+
+**El error exacto.** `az containerapp env logs show -g rg-cellier -n cellier-env` responde
+en cada intento:
+
+```
+{"Type":"Normal","Msg":"Connecting to the events collector...","Reason":"StartingGettingEvents","EventSource":"ContainerAppController"}
+{"Type":"Error","Msg":"Internal server error happened. Closing the connection","Reason":"CloseConnectionDueToInternalError","EventSource":"ContainerAppController"}
+```
+
+`az containerapp logs show -g rg-cellier -n cellier --type system` devuelve `Got bad status
+from the logstream API: 400`. Con `destination: log-analytics`, los logs del sistema van a
+`ContainerAppSystemLogs_CL` (Microsoft Learn, *Monitor logs in Azure Container Apps with
+Log Analytics*), y esa tabla no existe: Log Analytics la crea con el primer evento, y no
+llegó ninguno.
+
+**Lo que se descartó**, en los recursos reales, el 2026-12-23 y el 2026-12-24:
+
+| Causa posible | Cómo se descartó |
+|---|---|
+| Nombre de tabla según el modo de logs | `search *` de 7 días: solo `ContainerAppConsoleLogs_CL` y `Usage`. Las tablas sin `_CL` existen, vacías. `ContainerAppSystemLogs_CL` no aparece en `az monitor log-analytics workspace table list` |
+| Retraso de la primera ingesta | Siete días desde el 16 de diciembre, con revisiones creadas en medio (la última, el 23 a las 14:54). Los logs de consola de esa misma revisión llegaron en minutos |
+| Autenticación local desactivada (con `disableLocalAuth: true` no se envía nada) | `disableLocalAuth: false` en el workspace |
+| Private Link (Container Apps no envía directo a un workspace con Private Link) | No hay ningún private link scope en `rg-cellier` |
+| El entorno apunta a otro workspace | El `customerId` de `appLogsConfiguration` es el de `cellier-logs` |
+| Tope diario alcanzado | `dataIngestionStatus: RespectQuota`, y la consola seguía entrando |
+
+**Lo que no se pudo probar: Azure Monitor.** El otro camino de Container Apps es
+`destination: azure-monitor` con una configuración de diagnóstico. La validación previa de
+Azure lo rechaza:
+
+```
+ExpressAzureMonitorLogDestNotSupported - Azure Monitor Log Destination is not supported for
+environment 'cellier-env' on express environments. Please remove
+'AppLogsConfiguration.Destination' from the request.
+```
+
+El entorno es **express** (`environmentMode: Express`). *Azure Container Apps express
+overview* (actualizada el 2026-09-23) lista "Azure Monitor logging" entre lo no soportado.
+
+**Causa probable, no confirmada: express.** Ninguna página de Microsoft dice si un entorno
+express genera logs del sistema. La de express solo nombra "Logs (Log Analytics)" y "Live,
+per-container log streams", y la FAQ de express (2026-11-20) habla de "Real-time log
+streaming". Ni `ContainerAppSystemLogs`, ni `--type system`, ni `az containerapp env logs
+show` aparecen en esas páginas. Lo que sí encaja: lo que funciona es justo lo que nombran
+(la consola, por contenedor), y lo que falla es lo que no nombran (el flujo de eventos del
+entorno, con un error interno en vez de una respuesta vacía). Hay un hilo de Microsoft Q&A
+de 2026, sin respuesta, con logs que no llegan por ninguno de los dos caminos, pero no dice
+si el entorno era express. Si Microsoft lo documenta, esta sección se corrige con la
+causa.
+
+**Por qué el entorno es express.** No lo pidió el Bicep. La plantilla que se desplegó el 16
+de diciembre (`az deployment group export -g rg-cellier -n main`) usa la API `2026-07-01`
+y no tiene `environmentMode`. La especificación REST de esa versión no da ningún valor por
+defecto: solo enumera `ConsumptionOnly`, `WorkloadProfiles`, `Express` y `Archived`. La FAQ
+de express dice lo contrario de lo que pasó: "Templates that create a new environment
+create a standard Azure Container Apps environment by default". Tampoco fue una migración
+automática, porque la FAQ avisa con 25 a 30 días y el entorno es express desde su creación:
+el registro de actividad no tiene ninguna escritura después del 16 de diciembre a las 03:12.
+Azure lo eligió por su cuenta, sin documentar por qué. Ahora el Bicep lo declara, para que
+la plantilla diga lo que hay.
+
+**Por qué no se arregla ahora.** Lo que queda es recrear el entorno como estándar. Eso
+cambia el dominio de la URL pública (y con él, el origen autorizado en Google) y obliga a
+recrear la app. Decidido el 2026-12-24: no se recrea ahora. Para retomarlo, el primer paso
+es comprobar en un entorno estándar de prueba si `az containerapp env logs show` responde.
 
 Para confirmar que Flyway encontró la base al día, busca `Schema "public" is up to date` o,
 en el primer arranque, `Successfully applied 6 migrations`.
@@ -392,6 +485,37 @@ tienen que pasar y casos que tienen que fallar:
 arrancar (`Started CellierApplication in 26.603 seconds`); sin límites, unos 5 s. El
 arranque en frío en Azure suma a eso la descarga de la imagen y la cadencia de 10 s de la
 startup probe.
+
+### Revisiones: una sola, `cellier--latest`
+
+El entorno es express y express tiene **una sola revisión**. *Azure Container Apps express
+overview* lista "Multiple revisions and traffic splitting" entre lo no soportado y dice de
+las actualizaciones: "Updates replace the active revision automatically. Traffic splitting
+isn't supported." La revisión se llama siempre `cellier--latest` y cada cambio de plantilla
+la recrea: su `createdTime` es el del último despliegue.
+
+**El sufijo de revisión no sirve.** El 2026-12-24 se desplegó el Bicep con `revisionSuffix:
+bicep-<fecha>-<hora>`, para tener una revisión por despliegue con nombre propio. El
+despliegue salió `Succeeded`, pero `template.revisionSuffix` quedó en `null` y la revisión
+siguió siendo `cellier--latest`, recreada a las 13:19:40 UTC con las probes nuevas. Express
+lo descarta en silencio, sin error y sin aviso en la validación previa. Las páginas de
+express no lo mencionan. Por eso ni el Bicep ni los scripts ponen sufijo.
+
+**Lo que implica: un despliegue reemplaza la versión en marcha, sin reparto de tráfico.**
+Si la imagen nueva no arranca, la app queda caída hasta que se vuelve a desplegar el SHA
+anterior. Puede que la réplica vieja siga sirviendo un rato mientras la nueva arranca; la
+documentación no lo aclara. Pero, a más tardar en cuanto la app escala a cero, no queda
+ninguna revisión anterior que arrancar, y la siguiente petición arranca la imagen nueva.
+Por eso `desplegar.sh` y el job `desplegar` verifican `/actuator/health` en la URL pública
+y fallan en voz alta, con los logs de diagnóstico, si no responde 200 con `UP`. Un
+despliegue que terminara en verde sin esa comprobación podría dejar la app caída sin que
+nadie lo viera.
+
+**Volver atrás** es desplegar el SHA anterior, cuya imagen sigue en ghcr.io:
+
+```bash
+./infra/desplegar.sh <sha anterior>
+```
 
 ### Hacer público el paquete de ghcr.io
 

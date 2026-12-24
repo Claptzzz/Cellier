@@ -110,8 +110,18 @@ resource environment 'Microsoft.App/managedEnvironments@2026-07-01' = {
   name: environmentName
   location: location
   properties: {
-    // Sin workloadProfiles: entorno solo de consumo. Sin VNet propia ni perfiles
-    // dedicados, que es lo que factura la gestion del plan Dedicated.
+    // Entorno EXPRESS. La primera version de esta plantilla no fijaba environmentMode (API
+    // 2026-07-01, que no documenta valor por defecto) y Azure creo el entorno express el
+    // 2026-12-16, aunque la FAQ de express dice que una plantilla crea uno estandar. Se
+    // declara para que la plantilla diga lo que hay: sin la propiedad, what-if la marca
+    // como borrada. Express (Microsoft Learn, "Azure Container Apps express overview"):
+    // precio de consumo sin cuota de entorno, una sola revision activa, sondeos HTTP y TCP
+    // (no exec), sin perfiles de carga (aunque el recurso devuelve workloadProfiles con uno
+    // llamado Consumption) y SIN "Azure Monitor logging". Pasar a estandar es recrear el
+    // entorno, con URL nueva. Ver "Logs del sistema: deuda" en infra/README.md.
+    environmentMode: 'Express'
+    // Los logs de la consola llegan a ContainerAppConsoleLogs_CL. Los del sistema NO
+    // llegan: deuda con nombre en infra/README.md, "Logs del sistema: deuda".
     appLogsConfiguration: {
       destination: 'log-analytics'
       logAnalyticsConfiguration: {
@@ -245,6 +255,12 @@ resource app 'Microsoft.App/containerApps@2026-07-01' = {
       // Sin registries: la imagen de ghcr.io es publica y se descarga sin credenciales.
     }
     template: {
+      // Sin revisionSuffix: el entorno express lo ignora. El 2026-12-24 se desplego esta
+      // plantilla con revisionSuffix 'bicep-<fecha>-<hora>'. El despliegue salio Succeeded,
+      // pero template.revisionSuffix quedo en null y la unica revision siguio llamandose
+      // cellier--latest, recreada a las 13:19:40 UTC con las probes nuevas. Express tiene
+      // una sola revision: un despliegue reemplaza la que corre (infra/README.md,
+      // "Revisiones").
       containers: [
         {
           name: 'cellier'
@@ -272,32 +288,38 @@ resource app 'Microsoft.App/containerApps@2026-07-01' = {
             { name: 'JWT_ISSUER', value: jwtIssuer }
           ]
           probes: [
-            // Arranque: hasta 10 + 10 x 10 = 110 s antes de dar el contenedor por muerto.
-            // La JVM con 0,5 vCPU es lenta, y el primer arranque aplica las migraciones de
-            // Flyway. Contra /actuator/health, que incluye la base: si no conecta, no
-            // arranco. Coste: el arranque en frio incluye hasta 10 s de espera entre sondeos.
+            // Arranque: el primer sondeo a los 15 s y despues cada 5 s, hasta 15 + 10 x 5 =
+            // 65 s antes de dar el contenedor por muerto. failureThreshold no pasa de 10 en
+            // Container Apps, asi que cada segundo menos de periodo es un segundo menos de
+            // margen. Con la cache AOT, Spring arranca en Azure en 18-21 s desde que el
+            // contenedor empieza (logs del 2026-12-23); sin ella, en unos 33 s. 65 s es el
+            // doble del peor de los dos. Antes: primer sondeo a los 10 s y cada 10 s (hasta
+            // 110 s de margen), y el arranque en frio esperaba hasta 10 s entre sondeos.
+            // Contra /actuator/health, que incluye la base: si no conecta, no arranco.
             {
               type: 'Startup'
               httpGet: {
                 path: '/actuator/health'
                 port: containerPort
               }
-              initialDelaySeconds: 10
-              periodSeconds: 10
+              initialDelaySeconds: 15
+              periodSeconds: 5
               timeoutSeconds: 5
               failureThreshold: 10
             }
             // Readiness: incluye la base. Si Postgres cae, la replica deja de recibir
-            // trafico, pero no se reinicia.
+            // trafico, pero no se reinicia. Cada 2 s, no 5: tras la startup, la replica no
+            // recibe trafico hasta el primer readiness bueno. Con 5 fallos seguidos se sale
+            // del balanceo a los 10 s, cerca de los 15 de antes.
             {
               type: 'Readiness'
               httpGet: {
                 path: '/actuator/health'
                 port: containerPort
               }
-              periodSeconds: 5
-              timeoutSeconds: 3
-              failureThreshold: 3
+              periodSeconds: 2
+              timeoutSeconds: 2
+              failureThreshold: 5
             }
             // Liveness: SOLO el estado interno de la app, sin la base. Contra
             // /actuator/health, una caida de Postgres de unos segundos reiniciaria el
