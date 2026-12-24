@@ -30,6 +30,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -40,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -69,7 +72,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class PantryMutationsIntegrationTest {
 
     /**
-     * Rondas del escenario de carrera. Con una sola tirada la colisión casi nunca se da y el
+     * Rondas del escenario de carrera. Con una sola tirada la colisión puede no darse y el
      * test pasaría igual sin bloqueo optimista, que es exactamente el fallo que ya costó una
      * revisión en el módulo de hogares.
      */
@@ -104,6 +107,9 @@ class PantryMutationsIntegrationTest {
 
     @Autowired
     private EntityManagerFactory entityManagerFactory;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @MockitoBean
     private GoogleTokenVerifier googleTokenVerifier;
@@ -493,16 +499,20 @@ class PantryMutationsIntegrationTest {
     class Concurrencia {
 
         /**
-         * Dos consumos simultáneos sobre el mismo artículo. Uno gana y el otro recibe una
-         * colisión; nunca se pierde una escritura en silencio.
+         * Dos consumos lanzados a la vez, sin controlar si llegan a solaparse. Lo que se afirma
+         * es que <strong>no se pierde ninguno</strong>, no que haya conflicto.
          *
-         * <p>Sin {@code @Version}, ambos leen la misma cantidad, ambos escriben, y el segundo
-         * pisa al primero: se registran dos movimientos pero la cantidad sólo refleja uno, y
-         * el historial deja de cuadrar. Por eso se comprueban las tres cosas —resultados,
-         * cantidad final y número de movimientos—, no sólo que alguien fallara.
+         * <p>Exigir siempre un conflicto era un falso positivo intermitente: si un hilo confirma
+         * antes de que el otro lea, los dos consumos son legítimos y «ok, ok» es lo correcto. Lo
+         * que nunca es correcto es que un consumo responda bien y no se note: la cantidad y la
+         * bitácora tienen que reflejar exactamente los que dijeron «ok», sean uno o dos.
+         *
+         * <p>Sin {@code @Version}, cuando se solapan ambos leen 10 y ambos escriben 7: dos «ok»
+         * y dos consumos en la bitácora, pero la cantidad sólo descuenta uno. Que el solape
+         * ocurra depende de la máquina; el que lo fuerza es {@link #lecturasSolapadas()}.
          */
         @Test
-        @DisplayName("dos consumos a la vez: uno gana, el otro recibe conflicto")
+        @DisplayName("dos consumos a la vez: no se pierde ninguno, haya conflicto o no")
         void consumosSimultaneos() throws Exception {
             ExecutorService pool = Executors.newFixedThreadPool(2);
             try {
@@ -516,20 +526,82 @@ class PantryMutationsIntegrationTest {
 
                     List<String> resultados = List.of(
                             primero.get(20, TimeUnit.SECONDS), segundo.get(20, TimeUnit.SECONDS));
+                    long aplicados = resultados.stream().filter("ok"::equals).count();
 
-                    assertThat(resultados)
-                            .describedAs("ronda %d", ronda)
-                            .containsExactlyInAnyOrder("ok", "conflicto");
+                    assertThat(aplicados)
+                            .describedAs("ronda %d: al menos un consumo tiene que ganar (%s)", ronda, resultados)
+                            .isPositive();
                     assertThat(items.findById(item).orElseThrow().getQuantity())
-                            .describedAs("ronda %d: sólo un consumo debió aplicarse", ronda)
-                            .isEqualByComparingTo("7.000");
+                            .describedAs("ronda %d: la cantidad descuenta todos los consumos aceptados (%s)",
+                                    ronda, resultados)
+                            .isEqualByComparingTo(BigDecimal.valueOf(10 - 3 * aplicados));
                     assertThat(movements.countByItemId(item))
-                            .describedAs("ronda %d: el alta más un consumo", ronda)
-                            .isEqualTo(2);
+                            .describedAs("ronda %d: el alta más los consumos aceptados (%s)", ronda, resultados)
+                            .isEqualTo(1 + aplicados);
                 }
             } finally {
                 pool.shutdownNow();
             }
+        }
+
+        /**
+         * El conflicto, forzado: las dos transacciones leen el artículo antes de que ninguna
+         * escriba, una confirma y la otra tiene que recibir 409. Es el que prueba que
+         * {@code @Version} funciona, sin depender del ritmo de la máquina.
+         *
+         * <p>Cada hilo abre su transacción y lee el artículo; la petición HTTP, que MockMvc
+         * atiende en ese mismo hilo, se une a ella. El servicio vuelve a consultar el artículo,
+         * pero Hibernate le devuelve la instancia ya cargada, con lo que se leyó antes de la
+         * barrera. Así el servicio, el controlador y el manejador de errores son los reales.
+         */
+        @Test
+        @DisplayName("si las dos leyeron antes de escribir, la segunda recibe 409 y no deja rastro")
+        void lecturasSolapadas() throws Exception {
+            UUID item = idDe(anadirPorNombre(ana, casaRivas, "Huevos", "UNIT", "10"));
+
+            CyclicBarrier ambasLeyeron = new CyclicBarrier(2);
+            CountDownLatch primeraConfirmada = new CountDownLatch(1);
+            ExecutorService pool = Executors.newFixedThreadPool(2);
+            try {
+                Future<Integer> primera = pool.submit(() -> {
+                    int estado = leerYConsumir(item, () -> ambasLeyeron.await(20, TimeUnit.SECONDS));
+                    // Aquí la transacción ya terminó: la otra escribe sobre algo confirmado.
+                    primeraConfirmada.countDown();
+                    return estado;
+                });
+                Future<Integer> segunda = pool.submit(() -> leerYConsumir(item, () -> {
+                    ambasLeyeron.await(20, TimeUnit.SECONDS);
+                    return primeraConfirmada.await(20, TimeUnit.SECONDS);
+                }));
+
+                assertThat(primera.get(60, TimeUnit.SECONDS)).describedAs("la que confirma").isEqualTo(200);
+                assertThat(segunda.get(60, TimeUnit.SECONDS)).describedAs("la que leyó rancio").isEqualTo(409);
+            } finally {
+                pool.shutdownNow();
+            }
+
+            assertThat(items.findById(item).orElseThrow().getQuantity()).isEqualByComparingTo("7.000");
+            assertThat(movements.countByItemId(item)).describedAs("el alta más un consumo").isEqualTo(2);
+            assertThat(sumaDeMovimientos(item)).isEqualByComparingTo("7.000");
+        }
+
+        /** Lee el artículo, espera, y gasta 3 por HTTP en la misma transacción. @return el estado. */
+        private int leerYConsumir(UUID item, Callable<?> trasLeer) {
+            return new TransactionTemplate(transactionManager).execute((transaccion) -> {
+                try {
+                    assertThat(items.findById(item).orElseThrow().getQuantity()).isEqualByComparingTo("10.000");
+                    trasLeer.call();
+                    int estado = mover(ana, casaRivas, item, "consume", "3")
+                            .andReturn().getResponse().getStatus();
+                    if (estado != 200) {
+                        // El servicio ya la condenó al fallar; sin esto, el commit lanzaría.
+                        transaccion.setRollbackOnly();
+                    }
+                    return estado;
+                } catch (Exception ex) {
+                    throw new IllegalStateException(ex);
+                }
+            });
         }
 
         /** Gasta 3 del artículo, en su propio hilo y su propia transacción. */
