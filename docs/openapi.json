@@ -5958,7 +5958,7 @@
             "enum" : [ "PENDING", "APPROVED", "REJECTED", "CANCELLED" ],
             "example" : "PENDING"
           },
-          "requestedAt" : {
+          "sentAt" : {
             "type" : "string",
             "format" : "date-time",
             "description" : "Cuándo se envió.",

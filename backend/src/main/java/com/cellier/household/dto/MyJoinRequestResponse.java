@@ -1,6 +1,7 @@
 package com.cellier.household.dto;
 
 import com.cellier.household.domain.JoinRequestStatus;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.Instant;
@@ -30,6 +31,7 @@ public record MyJoinRequestResponse(
         JoinRequestStatus status,
 
         @Schema(description = "Cuándo se envió.", example = "2026-09-04T09:15:02Z")
+        @JsonProperty("sentAt")
         Instant requestedAt,
 
         @Schema(description = "Cuándo se resolvió, o null si sigue pendiente.",
