@@ -209,6 +209,7 @@ public class PantryTemplateController {
             }""";
 
     @Operation(
+            operationId = "listTemplates",
             summary = "Ver las plantillas del hogar",
             description = """
                     Ordenadas por nombre, con el número de productos de cada una. El recuento
@@ -237,6 +238,7 @@ public class PantryTemplateController {
     }
 
     @Operation(
+            operationId = "createTemplate",
             summary = "Crear una plantilla",
             description = """
                     Se puede crear vacía y llenarla después: una plantilla sin productos es un
@@ -284,6 +286,7 @@ public class PantryTemplateController {
     }
 
     @Operation(
+            operationId = "getTemplate",
             summary = "Ver una plantilla con sus productos",
             description = "La plantilla entera: sus líneas, con el nombre y la unidad de cada producto.")
     @ApiResponses({
@@ -312,6 +315,7 @@ public class PantryTemplateController {
     }
 
     @Operation(
+            operationId = "renameTemplate",
             summary = "Renombrar una plantilla",
             description = """
                     Lo único que se edita de la plantilla en sí. Sus productos van por
@@ -353,6 +357,7 @@ public class PantryTemplateController {
     }
 
     @Operation(
+            operationId = "deleteTemplate",
             summary = "Borrar una plantilla",
             description = """
                     Se lleva sus líneas con ella. No toca la despensa ni el catálogo: una
@@ -384,6 +389,7 @@ public class PantryTemplateController {
     }
 
     @Operation(
+            operationId = "replaceTemplateItems",
             summary = "Reemplazar los productos de una plantilla",
             description = """
                     **Reemplazo completo, no fusión.** Manda la lista que quieres tener; lo que
@@ -433,6 +439,7 @@ public class PantryTemplateController {
     }
 
     @Operation(
+            operationId = "getTemplateReport",
             summary = "Ver qué falta para cumplir una plantilla",
             description = """
                     La feature central del módulo: la plantilla **menos** la despensa.

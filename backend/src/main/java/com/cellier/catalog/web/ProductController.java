@@ -151,6 +151,7 @@ public class ProductController {
     }
 
     @Operation(
+            operationId = "listProducts",
             summary = "Listar el catálogo",
             description = """
                     Los productos del hogar, ordenados por nombre. Con `search` se filtra por
@@ -183,6 +184,7 @@ public class ProductController {
     }
 
     @Operation(
+            operationId = "createProduct",
             summary = "Añadir un producto al catálogo",
             description = """
                     Crea un producto con su unidad canónica.
@@ -227,6 +229,7 @@ public class ProductController {
     }
 
     @Operation(
+            operationId = "updateProduct",
             summary = "Editar un producto",
             description = """
                     Cambia el nombre o la categoría. Los campos que no se envíen se dejan
@@ -275,6 +278,7 @@ public class ProductController {
     }
 
     @Operation(
+            operationId = "deleteProduct",
             summary = "Eliminar un producto",
             description = """
                     Sólo si no está en uso. Un producto que está en la despensa —y, cuando

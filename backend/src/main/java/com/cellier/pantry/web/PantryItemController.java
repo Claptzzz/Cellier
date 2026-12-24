@@ -242,6 +242,7 @@ public class PantryItemController {
     }
 
     @Operation(
+            operationId = "listPantryItems",
             summary = "Ver la despensa",
             description = """
                     Los artículos del hogar, **filtrados y ordenados en el servidor**.
@@ -299,6 +300,7 @@ public class PantryItemController {
     }
 
     @Operation(
+            operationId = "listPantryItemMovements",
             summary = "Ver el historial de un artículo",
             description = """
                     Los movimientos del artículo, de lo más reciente a lo más antiguo.
@@ -341,6 +343,7 @@ public class PantryItemController {
     }
 
     @Operation(
+            operationId = "createPantryItem",
             summary = "Añadir un producto a la despensa",
             description = """
                     El producto se indica de una de dos formas: con `productId`, si ya está en
@@ -394,6 +397,7 @@ public class PantryItemController {
     }
 
     @Operation(
+            operationId = "updatePantryItem",
             summary = "Editar un artículo",
             description = """
                     Los campos que no se envíen se dejan intactos.
@@ -457,6 +461,7 @@ public class PantryItemController {
     }
 
     @Operation(
+            operationId = "consumePantryItem",
             summary = "Gastar producto",
             description = """
                     Resta de lo que hay y registra un movimiento `CONSUMPTION`.
@@ -506,6 +511,7 @@ public class PantryItemController {
     }
 
     @Operation(
+            operationId = "restockPantryItem",
             summary = "Reponer producto",
             description = "Suma a lo que hay y registra un movimiento `PURCHASE`.")
     @ApiResponses({
@@ -545,6 +551,7 @@ public class PantryItemController {
     }
 
     @Operation(
+            operationId = "deletePantryItem",
             summary = "Sacar un producto de la despensa",
             description = """
                     Elimina el artículo **y su historial de movimientos**, que se va con él.

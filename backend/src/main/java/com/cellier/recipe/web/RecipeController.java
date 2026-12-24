@@ -233,6 +233,7 @@ public class RecipeController {
     }
 
     @Operation(
+            operationId = "listRecipes",
             summary = "Ver las recetas del hogar",
             description = """
                     Ordenadas por nombre, con la disponibilidad de cada una ya calculada: el
@@ -269,6 +270,7 @@ public class RecipeController {
     }
 
     @Operation(
+            operationId = "createRecipe",
             summary = "Crear una receta",
             description = """
                     Se puede crear sin ingredientes ni pasos y completarla después: una receta
@@ -319,6 +321,7 @@ public class RecipeController {
     }
 
     @Operation(
+            operationId = "getRecipe",
             summary = "Ver una receta con sus ingredientes y pasos",
             description = """
                     La receta tal como se edita: nombre, descripción, raciones, minutos, sus
@@ -353,6 +356,7 @@ public class RecipeController {
     }
 
     @Operation(
+            operationId = "getRecipeAvailability",
             summary = "Ver si una receta se puede cocinar ahora mismo",
             description = """
                     Cruza cada ingrediente no opcional contra la despensa. Para cada uno:
@@ -390,6 +394,7 @@ public class RecipeController {
     }
 
     @Operation(
+            operationId = "updateRecipe",
             summary = "Reemplazar una receta entera",
             description = """
                     **Reemplazo completo, no fusión.** Nombre, descripción, raciones, minutos,
@@ -438,6 +443,7 @@ public class RecipeController {
     }
 
     @Operation(
+            operationId = "deleteRecipe",
             summary = "Borrar una receta",
             description = """
                     Se lleva sus ingredientes y sus pasos con ella. No toca la despensa ni el

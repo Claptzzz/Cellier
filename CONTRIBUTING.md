@@ -65,7 +65,8 @@ integrarlo a `main` — hasta que cumple **todo** lo siguiente:
 3. **Si el cambio agrega o modifica un endpoint, lleva su documentación OpenAPI en el mismo
    cambio**: `@Operation` con `summary` y `description`, `@ApiResponses` con cada código de
    error real (incluyendo su `ProblemDetail`), y ejemplos de request/response. No se documenta
-   "después".
+   "después". Lleva también un `operationId` explícito y el `docs/openapi.json` que regenera
+   el build.
 4. **Si el cambio agrega o modifica una tabla, es una migración Flyway nueva**, nunca una
    edición de una migración ya aplicada ni un `ddl-auto` distinto de `validate`
    (ver [ADR 019](docs/adr/019-flyway-ddl-auto-validate.md)).
