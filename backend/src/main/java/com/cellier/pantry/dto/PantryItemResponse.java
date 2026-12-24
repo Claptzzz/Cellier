@@ -29,7 +29,8 @@ public record PantryItemResponse(
                 example = "2026-10-04")
         LocalDate expiresAt,
 
-        @Schema(description = """
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, types = {"number", "null"},
+                description = """
                 Cantidad que se considera «tener suficiente». La banda de nivel la usa como
                 denominador: sin ella sólo hay una cifra absoluta, no una proporción.
 

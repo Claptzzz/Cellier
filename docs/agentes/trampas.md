@@ -11,6 +11,9 @@ incidente; no vuelvas a caer. Las del frontend web están contadas con más deta
   Se resuelve partiendo la consulta, no con `is null`. Con más de dos filtros, Specification.
 - Hibernate emite los INSERT antes que los DELETE en la misma descarga: reemplazar una
   colección hija choca contra el índice único. Reconcilia en vez de vaciar y rellenar.
+- Los `id` y las fechas (`@CreationTimestamp`, `@UpdateTimestamp`) se rellenan al volcar a la
+  base, no en `save()`. Una respuesta montada antes los pierde sin error, porque la API omite los
+  nulos, o devuelve el `updatedAt` anterior. Vuelca (`saveAndFlush`, `flush`) antes de responder.
 - Una excepción que sale de un `@Transactional` deshace lo que se escribió antes de lanzarla.
   Escribir y rechazar en el mismo caso de uso (revocar sesiones y responder 401) necesita
   `noRollbackFor` en **todos** los métodos transaccionales que atraviesa la excepción. Un

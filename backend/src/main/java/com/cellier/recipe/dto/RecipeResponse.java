@@ -40,10 +40,12 @@ public record RecipeResponse(
                 example = "Ana Rivas")
         String createdByName,
 
-        @Schema(description = "Cuándo se creó.", example = "2026-08-24T15:00:00Z")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Cuándo se creó.", example = "2026-08-24T15:00:00Z")
         Instant createdAt,
 
-        @Schema(description = "Cuándo se tocó por última vez.", example = "2026-09-02T11:20:00Z")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Cuándo se tocó por última vez.", example = "2026-09-02T11:20:00Z")
         Instant updatedAt,
 
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED,

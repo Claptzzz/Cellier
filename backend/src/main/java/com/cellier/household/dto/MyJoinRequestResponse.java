@@ -33,7 +33,8 @@ public record MyJoinRequestResponse(
                 allowableValues = {"PENDING", "APPROVED", "REJECTED", "CANCELLED"})
         JoinRequestStatus status,
 
-        @Schema(description = "Cuándo se envió.", example = "2026-09-04T09:15:02Z")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Cuándo se envió.", example = "2026-09-04T09:15:02Z")
         Instant requestedAt,
 
         @Schema(description = "Cuándo se resolvió, o null si sigue pendiente.",

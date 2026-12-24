@@ -123,6 +123,23 @@ caso 0 - 'anadir una operacion' \
 caso 0 - 'cambiar una descripcion' \
   '.paths["/items"].get.description = "otra"'
 
+echo "Excepciones: solo el cambio autorizado, y solo contra su base"
+export EXCEPCIONES=$temporal/excepciones
+mkdir "$EXCEPCIONES"
+hash_base=$(sha256sum "$temporal/base.json" | cut -d' ' -f1)
+anulable="$item.properties.quantity.type = [\"number\", \"null\"]"
+caso 1 response-property-became-nullable 'sin excepcion, admitir null es incompatible' "$anulable"
+{
+  echo '# comentario'
+  echo 'GET /items the response property `quantity` became nullable for the status `200`'
+} > "$EXCEPCIONES/$hash_base.txt"
+caso 0 response-property-became-nullable 'el cambio autorizado pasa, y sigue saliendo en el log' "$anulable"
+caso 1 response-optional-property-removed 'otro cambio en la misma PR sigue fallando' \
+  "$anulable | del($item.properties.status)"
+mv "$EXCEPCIONES/$hash_base.txt" "$EXCEPCIONES/$(printf otra | sha256sum | cut -d' ' -f1).txt"
+caso 1 response-property-became-nullable 'contra otra base la excepcion no se aplica' "$anulable"
+unset EXCEPCIONES
+
 echo "Sin poder comparar: no puede pasar por bueno"
 codigo=0
 "$aqui/comparar-contrato.sh" referencia-que-no-existe "$temporal/base.json" \

@@ -15,9 +15,8 @@ Android. Si se contradicen, manda el documento.
 ## Pendiente de M0
 
 - **Los campos opcionales de los tipos generados pueden faltar de verdad.** Los que vienen
-  siempre están en `required`; el resto, y por qué, en la
-  [política de compatibilidad](../docs/politica-compatibilidad-api.md). `parLevel` es la trampa:
-  el tipo dirá `number | undefined`, pero llega como `null`. Compáralo con `== null`.
+  siempre están en `required`
+  ([política de compatibilidad](../docs/politica-compatibilidad-api.md)).
 - **Hoja inferior: `@expo/ui` o `@gorhom/bottom-sheet`.** Se decide en la pasada 1 de M0, con
   evidencia: en los tipos instalados de `@expo/ui` (`node_modules/@expo/ui/.../BottomSheet`,
   versión de Jetpack Compose) comprobar si la hoja de Android acepta **color de fondo**,

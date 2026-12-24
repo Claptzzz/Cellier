@@ -80,7 +80,8 @@ public class PantryTemplateService {
         PantryTemplate template = PantryTemplate.create(household, name, actor);
         template.replaceItems(resolveItems(householdId, template, request.items()));
 
-        return toResponse(templates.save(template));
+        // Volcar antes de responder: Hibernate rellena ahí los ids y las fechas, y un nulo se omite.
+        return toResponse(templates.saveAndFlush(template));
     }
 
     @Transactional
@@ -91,6 +92,7 @@ public class PantryTemplateService {
         String name = request.name().trim();
         requireNameFree(householdId, name, templateId);
         template.rename(name);
+        templates.flush();
 
         return toResponse(template);
     }
@@ -116,6 +118,7 @@ public class PantryTemplateService {
         PantryTemplate template = requireDetail(householdId, templateId);
 
         template.replaceItems(resolveItems(householdId, template, request.items()));
+        templates.flush();
         return toResponse(template);
     }
 

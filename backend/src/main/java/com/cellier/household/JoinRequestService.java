@@ -85,7 +85,8 @@ public class JoinRequestService {
             throw new ConflictException(ALREADY_PENDING);
         }
 
-        JoinRequest created = joinRequests.save(JoinRequest.open(household, applicant));
+        // Volcar antes de responder: Hibernate rellena ahí los ids y las fechas, y un nulo se omite.
+        JoinRequest created = joinRequests.saveAndFlush(JoinRequest.open(household, applicant));
         return new MyJoinRequestResponse(created.getId(), household.getId(), household.getName(),
                 created.getStatus(), created.getRequestedAt(), created.getResolvedAt());
     }

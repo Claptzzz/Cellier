@@ -113,7 +113,8 @@ Sin la segunda no dibuja una proporción pequeña: dibuja un estado binario (hay
 `null` y `0` son estados distintos —«todavía no lo sé» contra «el objetivo es cero»— y la
 API tiene que distinguirlos. Como el resto de la API omite los nulos
 (`default-property-inclusion: non_null`), `PantryItemResponse.parLevel` lleva
-`@JsonInclude(ALWAYS)`: el campo viene siempre, valiendo `null` cuando no hay objetivo.
+`@JsonInclude(ALWAYS)`: el campo viene siempre, valiendo `null` cuando no hay objetivo. La
+especificación OpenAPI lo dice igual: `required`, de tipo `["number", "null"]`.
 
 Es la regla general de la sección 0 de
 [frontend-orden-de-ejecucion.md](frontend-orden-de-ejecucion.md) aplicada al dominio.
