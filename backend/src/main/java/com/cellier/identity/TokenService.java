@@ -103,9 +103,11 @@ public class TokenService {
     /**
      * Canjea un refresh token por un par nuevo y revoca el presentado.
      *
-     * @throws UnauthorizedException si el token no existe, ya se usó, se revocó o caducó
+     * @throws UnauthorizedException si el token no existe, ya se usó, se revocó o caducó. No
+     *                               deshace la transacción: en el caso del reuso, la revocación
+     *                               de las sesiones tiene que quedar.
      */
-    @Transactional
+    @Transactional(noRollbackFor = UnauthorizedException.class)
     public IssuedTokens rotate(String presentedRefreshToken) {
         Instant now = clock.instant();
 
