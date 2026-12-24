@@ -1,11 +1,11 @@
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { installLocalStorage } from '../../../testing/local-storage';
 import { authInterceptor, resetAuthInterceptorState } from './auth.interceptor';
-import { AuthService, REFRESH_TOKEN_STORAGE_KEY } from './auth.service';
+import { AuthService, REFRESH_TOKEN_STORAGE_KEY, RELOAD_APP } from './auth.service';
 
 /** Respuesta de /auth/refresh con tokens distinguibles por sufijo. */
 function authResponse(suffix: string) {
@@ -29,6 +29,7 @@ describe('authInterceptor', () => {
   let http: HttpClient;
   let mock: HttpTestingController;
   let auth: AuthService;
+  let recargar: ReturnType<typeof vi.fn<() => void>>;
 
   beforeEach(() => {
     installLocalStorage();
@@ -36,11 +37,13 @@ describe('authInterceptor', () => {
     localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, 'refresh-inicial');
     resetAuthInterceptorState();
 
+    recargar = vi.fn<() => void>();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
+        { provide: RELOAD_APP, useValue: recargar },
         provideRouter([{ path: "login", children: [] }]),
       ],
     });
@@ -171,5 +174,113 @@ describe('authInterceptor', () => {
     mock.expectOne('/api/v1/me').flush(null, { status: 401, statusText: 'Unauthorized' });
 
     expect(mock.match('/api/v1/auth/refresh').length).toBe(0);
+  });
+
+  describe('cuando la renovación no va bien', () => {
+    const NO_AUTORIZADO = { status: 401, statusText: 'Unauthorized' };
+    const RUTAS = ['/api/v1/me', '/api/v1/pantry', '/api/v1/templates'];
+
+    beforeEach(() => auth['accessTokenSignal'].set('access-caducado'));
+
+    /** Lanza las peticiones, las rechaza con 401 y apunta cómo termina cada una. */
+    function pedirYCaducar(rutas: readonly string[]): Map<string, unknown> {
+      const errores = new Map<string, unknown>();
+      for (const url of rutas) {
+        http.get(url).subscribe({ error: (e: unknown) => errores.set(url, e) });
+      }
+      for (const url of rutas) {
+        mock.expectOne(url).flush(null, NO_AUTORIZADO);
+      }
+      return errores;
+    }
+
+    for (const [caso, status] of [['un 502', 502], ['un corte de red', 0]] as const) {
+      it(`${caso} al renovar no cierra la sesión, y la siguiente petición lo reintenta`, () => {
+        const navegar = vi.spyOn(TestBed.inject(Router), 'navigate');
+        const errores = pedirYCaducar(['/api/v1/me']);
+
+        const renovacion = mock.expectOne('/api/v1/auth/refresh');
+        if (status === 0) {
+          renovacion.error(new ProgressEvent('error'));
+        } else {
+          renovacion.flush(null, { status, statusText: 'Bad Gateway' });
+        }
+
+        expect(errores.get('/api/v1/me')).toMatchObject({ status });
+        expect(auth.isAuthenticated()).toBe(true);
+        expect(localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY)).toBe('refresh-inicial');
+        expect(navegar).not.toHaveBeenCalled();
+
+        pedirYCaducar(['/api/v1/pantry']);
+        mock.expectOne('/api/v1/auth/refresh').flush(authResponse('nuevo'));
+        mock.expectOne('/api/v1/pantry').flush({});
+      });
+    }
+
+    it('si la petición reintentada falla, el error llega a quien la pidió y la sesión sigue', () => {
+      const errores = pedirYCaducar(['/api/v1/me']);
+      mock.expectOne('/api/v1/auth/refresh').flush(authResponse('nuevo'));
+
+      mock.expectOne('/api/v1/me').flush(null, { status: 409, statusText: 'Conflict' });
+
+      expect(errores.get('/api/v1/me')).toMatchObject({ status: 409 });
+      expect(auth.isAuthenticated()).toBe(true);
+      expect(localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY)).toBe('refresh-nuevo');
+    });
+
+    it('si la renovación falla, terminan todas las que esperaban y se va a /login una vez', () => {
+      const navegar = vi.spyOn(TestBed.inject(Router), 'navigate');
+      const errores = pedirYCaducar(RUTAS);
+
+      mock.expectOne('/api/v1/auth/refresh').flush(null, NO_AUTORIZADO);
+
+      expect([...errores.keys()].sort()).toEqual([...RUTAS].sort());
+      expect(auth.isAuthenticated()).toBe(false);
+      expect(navegar).toHaveBeenCalledTimes(1);
+    });
+
+    it('cancelar la petición que inició la renovación no deja esperando a las demás', () => {
+      const primera = http.get('/api/v1/me').subscribe();
+      mock.expectOne('/api/v1/me').flush(null, NO_AUTORIZADO);
+      const renovacion = mock.expectOne('/api/v1/auth/refresh');
+
+      primera.unsubscribe();
+      // El canje sigue: el servidor ya puede haber rotado el token, y sin su respuesta la
+      // pestaña se quedaría con uno gastado.
+      expect(renovacion.cancelled).toBe(false);
+
+      let recibido: unknown = null;
+      http.get('/api/v1/pantry').subscribe((r) => (recibido = r));
+      mock.expectOne('/api/v1/pantry').flush(null, NO_AUTORIZADO);
+      renovacion.flush(authResponse('nuevo'));
+      mock.expectOne('/api/v1/pantry').flush({ ok: true });
+
+      expect(recibido).toEqual({ ok: true });
+    });
+
+    it('si el token es ya de otra persona, descarta lo pendiente y recarga la app', () => {
+      const ana = authResponse('de-ana').user;
+      auth['userSignal'].set({ ...ana, households: [] });
+      const bruno = authResponse('de-bruno');
+      const fallos: string[] = [];
+      http.post('/api/v1/pantry:consume', {}).subscribe({ error: () => fallos.push('consumir') });
+      http.get('/api/v1/templates').subscribe({ error: () => fallos.push('plantillas') });
+      mock.expectOne('/api/v1/pantry:consume').flush(null, NO_AUTORIZADO);
+      mock.expectOne('/api/v1/templates').flush(null, NO_AUTORIZADO);
+
+      mock.expectOne('/api/v1/auth/refresh')
+        .flush({ ...bruno, user: { ...bruno.user, id: 'otra-persona', displayName: 'Bruno' } });
+
+      // Ninguna se reintenta: la escritura quedaría a nombre de Bruno.
+      mock.expectNone('/api/v1/pantry:consume');
+      mock.expectNone('/api/v1/templates');
+      expect(fallos.sort()).toEqual(['consumir', 'plantillas']);
+      // Mientras la página se recarga, nada puede salir con la credencial de Bruno.
+      expect(auth.accessToken()).toBe('access-caducado');
+      expect(auth.user()?.id).toBe(ana.id);
+      // Pero su token rotado se guarda: el anterior ya no sirve, y es su sesión.
+      expect(localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY)).toBe('refresh-de-bruno');
+      expect(recargar).toHaveBeenCalledTimes(1);
+    });
   });
 });
