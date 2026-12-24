@@ -60,7 +60,12 @@ public class AuthService {
         return toResponse(tokens);
     }
 
-    @Transactional
+    /**
+     * {@code noRollbackFor}: cuando se detecta reuso, {@link TokenService#rotate} revoca todas
+     * las sesiones y además lanza el 401. Con la regla por defecto la excepción desharía esa
+     * revocación, y el token robado seguiría sirviendo.
+     */
+    @Transactional(noRollbackFor = UnauthorizedException.class)
     public AuthResponse refresh(String refreshToken) {
         return toResponse(tokenService.rotate(refreshToken));
     }
