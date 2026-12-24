@@ -96,18 +96,18 @@ flowchart TB
         spa["SPA Angular<br/>(servida como estáticos)"]
     end
 
-    subgraph host["Host / contenedor de la aplicación"]
-        jar["cellier-0.0.1-SNAPSHOT.jar<br/><small>Tomcat embebido · puerto 8080</small>"]
-    end
+    ghcr["ghcr.io<br/><small>imagen por SHA de commit</small>"]
 
-    subgraph db_host["Contenedor Docker"]
-        pg[("PostgreSQL 16<br/><small>puerto 5433 → 5432</small>")]
+    subgraph azure["Azure"]
+        jar["Container App <b>cellier</b><br/><small>Spring Boot + SPA · puerto 8080<br/>0 a 1 réplica · una sola revisión</small>"]
+        pg[("PostgreSQL 16<br/><small>Flexible Server · puerto 5432</small>")]
     end
 
     google["Google Identity Services<br/>(JWKS)"]
 
     client <-- "HTTPS<br/>/api/**, /, /swagger-ui.html" --> jar
-    jar <-- "JDBC" --> pg
+    jar <-- "JDBC sobre TLS" --> pg
+    ghcr -. "despliegue manual<br/>infra/desplegar.sh" .-> jar
     client -. "ID token (login)" .-> google
     jar -. "valida firma del ID token<br/>(JWKS, sin client secret)" .-> google
 ```
@@ -115,9 +115,15 @@ flowchart TB
 Un único artefacto desplegable: el JAR de Spring Boot sirve tanto la API REST como los
 estáticos de la SPA (perfil Maven `frontend`, ver el README). No hay un servidor web separado
 para el frontend ni un API Gateway: Tomcat embebido atiende ambos. La única pieza externa es
-PostgreSQL, en su propio contenedor. Google sólo interviene en el intercambio inicial de login
-(ver [ADR 013](adr/013-jwt-propio-sobre-google.md)); ninguna petición posterior a la API
+PostgreSQL: en producción, Azure Database for PostgreSQL Flexible Server; en desarrollo, el
+contenedor de `docker-compose.yml`, publicado en el puerto 5433. Google sólo interviene
+en el intercambio inicial de login (ver [ADR 013](adr/013-jwt-propio-sobre-google.md)); ninguna petición posterior a la API
 depende de que Google esté disponible.
+
+CI en verde en `main` construye la imagen y la sube a `ghcr.io`; desplegarla es un paso manual.
+Cada despliegue reemplaza la única revisión, sin reparto de tráfico, y con escala a cero la
+primera petición tras el reposo paga un arranque en frío. Todo ello se explica en
+[infra/README.md](../infra/README.md).
 
 ## Flujo de autenticación
 

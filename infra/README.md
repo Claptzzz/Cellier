@@ -47,8 +47,9 @@ workflow de despliegue. Por eso el primer despliegue sigue este orden:
    [Despliegue manual](#despliegue-manual-el-tenant-no-deja-crear-la-identidad). Mientras
    tanto, cada despliegue se hace con `./infra/desplegar.sh <sha>`.
 7. [Autorizar el origen nuevo en Google](#5-google-cloud-console-el-origen-nuevo).
-8. Opcional: [migrar los datos desde Railway](#6-opcional-migrar-los-datos-desde-railway).
-9. [Apagar Railway](#7-apagar-railway).
+
+La web estuvo antes en Railway: sus datos eran de prueba, no se migró nada y el servicio
+está apagado.
 
 Con la identidad y `AZURE_OIDC_ENABLED=true`, cada push a `main` con CI en verde despliega
 solo. Sin ellas, cada push deja la imagen en `ghcr.io` y el comando en el resumen.
@@ -111,13 +112,13 @@ az group create --name rg-cellier --location brazilsouth
 ```
 
 **Secretos.** Genera dos y guárdalos en un gestor de contraseñas: hacen falta otra vez en
-cada redespliegue del Bicep y en la migración de datos.
+cada redespliegue del Bicep.
 
 ```bash
 export DB_PASSWORD="$(openssl rand -base64 32)"   # contraseña del admin de Postgres
 export JWT_SECRET="$(openssl rand -base64 48)"    # clave HMAC de los access token
 export GOOGLE_CLIENT_ID="<el mismo client id que el secret GOOGLE_CLIENT_ID del repo>"
-export IMAGEN="ghcr.io/claptzzz/cellier:<sha del commit que subió el workflow>"   # lo imprime el job fallido
+export IMAGEN="ghcr.io/claptzzz/cellier:<sha del commit que subió el workflow>"   # lo deja en el resumen el job "despliegue manual pendiente"
 ```
 
 `GOOGLE_CLIENT_ID` tiene que ser **el mismo** que se inlinó en el bundle al construir la
@@ -162,7 +163,8 @@ Hay dos trampas:
 
 ### Qué hay en el contenedor
 
-Son las mismas variables que en Railway (tabla del README raíz), más `DB_SSLMODE`:
+Son variables de la [tabla del README raíz](../README.md#variables-de-entorno-en-producción),
+con estos valores:
 
 | Variable | Valor | Cómo viaja |
 |---|---|---|
@@ -248,6 +250,27 @@ en Azure, busca esas cadenas en `ContainerAppConsoleLogs_CL`.
 JRE y el mismo classpath que usará en ejecución. Si el entrenamiento no consigue escribirla,
 el build falla con `test -s`. Sin esa comprobación saldría en verde con una imagen sin
 caché, y eso ya pasó durante la prueba: `/app` era de root.
+
+### Arranque en frío
+
+Con escala a cero, la primera petición tras un rato sin tráfico espera a que arranque una
+réplica. Medido en Azure, desde escala a cero hasta el primer 200 de `/actuator/health`:
+
+| | Antes | Ahora |
+|---|---|---|
+| Contenedor en marcha | 0,9 s | ~1 s |
+| Proceso Java hasta `Started` | 33,1 s | hasta los 19,9–21,1 s, contados desde la petición |
+| Espera de las probes | 12,5 s | 3,9–6,7 s |
+| **Total** | **46,5 s** | **24–28 s** |
+
+La mejora sale de la [caché AOT](#caché-aot-de-arranque) y de las [probes](#probes) más
+cortas. Las cifras de ahora son de dos arranques **sin descarga de imagen**. Si Azure tiene
+que descargarla, por ejemplo tras un despliegue, ese tiempo se suma y no está medido.
+
+**La réplica mínima se descartó.** Con `minReplicas=1` no habría arranque en frío, pero
+incluso en reposo costaría unos USD 122 al año, contra un crédito de USD 100. Se queda en 0.
+La app móvil lo compensa despertando el servidor al abrirse: ver el
+[requisito de M1](../mobile/README.md#requisito-de-m1-despertar-el-servidor-al-abrir-la-app).
 
 ### Extensiones de PostgreSQL
 
@@ -421,7 +444,7 @@ en el primer arranque, `Successfully applied 6 migrations`.
 crea aquí. Para subir el tope: `--parameters logDailyCapGb=0.15`. 0,16 GB/día ya suma unos
 5 GB al mes.
 
-## Despliegue continuo: GitHub Actions
+## Entrega continua: GitHub Actions
 
 `.github/workflows/deploy-azure.yml` se dispara cuando **termina** el workflow `CI` sobre un
 push a `main`, y solo si terminó en verde. No corre en paralelo con CI. Tiene tres jobs;
@@ -480,11 +503,6 @@ tienen que pasar y casos que tienen que fallar:
   --memory 1g`) y un Postgres con TLS obligatorio. Espera el arranque y pasa. Falla con la
   base caída (503 `DOWN`), sin servidor y con un 200 cuyo cuerpo dice `DOWN`.
 - **El guardia del SHA**: falla con un SHA vacío y con un checkout en otro commit.
-
-**Dato para el arranque en frío.** Con 0,5 vCPU y 1 GiB, Spring tarda unos **27 s** en
-arrancar (`Started CellierApplication in 26.603 seconds`); sin límites, unos 5 s. El
-arranque en frío en Azure suma a eso la descarga de la imagen y la cadencia de 10 s de la
-startup probe.
 
 ### Revisiones: una sola, `cellier--latest`
 
@@ -751,7 +769,8 @@ protección. Las llamadas desde fish 4.9 se probaron igual.
 en 20 s, con la revisión `Provisioned`, `Running` y `Healthy` y `/actuator/health` en 200
 `UP`. La app ya corría esa imagen, así que **no hubo cambio de revisión**. El primer
 despliegue que cambie de imagen es el de la siguiente imagen de `main`. Antes, desde escala
-a cero, el primer `/actuator/health` tardó 46 s (una sola medición).
+a cero, el primer `/actuator/health` tardó 46 s; hoy tarda menos, ver
+[Arranque en frío](#arranque-en-frío).
 
 ### Reactivar el despliegue automático
 
@@ -790,118 +809,3 @@ autorizado**, no una URI de redirección.
 3. En **Orígenes de JavaScript autorizados**, añade el `appUrl` del despliegue, sin barra
    final, por ejemplo `https://cellier.<sufijo>.brazilsouth.azurecontainerapps.io`.
 4. Guarda. Google avisa de que el cambio puede tardar de 5 minutos a unas horas en aplicarse.
-
-El origen de Railway se quita al [apagar Railway](#7-apagar-railway), no antes: mientras
-tanto, la web vieja sigue funcionando.
-
-## 6. Opcional: migrar los datos desde Railway
-
-Solo hace falta si se quieren conservar los usuarios, hogares y despensas de Railway. Si no,
-la base de Azure empieza vacía y no hay que hacer nada.
-
-**Método.** Se copian **solo los datos**, no el esquema. El esquema de Azure ya lo creó
-Flyway en el primer arranque, y así es el que valida Hibernate. Se excluye
-`flyway_schema_history`, porque la de Azure ya está escrita. Este método evita los
-problemas de un volcado completo: dueños distintos (`postgres` en Railway, `cellier` en
-Azure) y `CREATE EXTENSION` y `COMMENT ON EXTENSION`, que en Azure no se pueden ejecutar
-sin ser superusuario. No hay secuencias que ajustar: todas las claves son `uuid`.
-
-**Probado en local** con PostgreSQL 16 en origen y destino. El destino tenía TLS
-obligatorio y un dueño sin superusuario, y Flyway ya había creado el esquema. Los datos
-llegaron completos, la app arrancó con `Schema "public" is up to date` y un conflicto a
-mitad de la restauración no dejó ninguna fila a medias.
-
-### Requisitos
-
-- Que las dos bases estén en la **misma versión de Flyway**:
-
-  ```sql
-  select max(version) from flyway_schema_history;   -- en Railway y en Azure: 6
-  ```
-
-- Que la app de Azure haya arrancado ya una vez (lo garantiza el workflow, que verifica
-  `/actuator/health`) y que **nadie la haya usado todavía**. Si alguien inició sesión, la
-  restauración choca con su usuario y aborta entera, sin dejar nada a medias. En ese caso
-  hay que vaciar las tablas de datos y repetirla.
-- `pg_dump` en una versión mayor o igual que la del Postgres de Railway:
-
-  ```bash
-  psql "$RAILWAY_URL" -Atc 'show server_version'
-  ```
-
-### Pasos
-
-1. **Congela las escrituras en Railway.** Retira el despliegue activo del servicio de la
-   app, no el del servicio de Postgres. En Railway, eso es *Remove* en el menú del
-   despliegue. La base sigue viva.
-2. **Abre el firewall de Azure solo para tu IP**, temporalmente:
-
-   ```bash
-   MI_IP=$(curl -s https://api.ipify.org)
-   PG=$(az postgres flexible-server list -g rg-cellier --query "[0].name" -o tsv)
-   az postgres flexible-server firewall-rule create -g rg-cellier --server-name "$PG" \
-     --name migracion-temporal --start-ip-address "$MI_IP" --end-ip-address "$MI_IP"
-   ```
-
-3. **Vuelca los datos de Railway.** Usa la URL pública de su Postgres: la variable
-   `DATABASE_PUBLIC_URL` del servicio de Postgres en Railway.
-
-   ```bash
-   pg_dump "$RAILWAY_URL" --format=custom --data-only \
-     --exclude-table=flyway_schema_history --file=railway-datos.dump
-   pg_restore --list railway-datos.dump | grep 'TABLE DATA'   # 13 tablas
-   ```
-
-4. **Restaura en Azure en una sola transacción:**
-
-   ```bash
-   AZ_URL="host=$PG.postgres.database.azure.com port=5432 dbname=cellier user=cellier sslmode=require"
-   pg_restore --data-only --no-owner -f - railway-datos.dump \
-     | grep -v '^SET transaction_timeout' \
-     | PGPASSWORD="$DB_PASSWORD" psql "$AZ_URL" -v ON_ERROR_STOP=1 --single-transaction -q -f -
-   ```
-
-   **Por qué el `grep`.** `pg_restore` 17 o posterior emite `SET transaction_timeout = 0`,
-   que PostgreSQL 16 no reconoce: la restauración directa con `pg_restore --dbname`
-   abortaba en esa línea (comprobado con `pg_restore` 18). Es la única línea de ese tipo.
-   Por eso el archivo se pasa a SQL con `pg_restore -f -`, se quita esa línea y se aplica
-   con `psql`. `ON_ERROR_STOP` y `--single-transaction` hacen que cualquier error deshaga
-   la restauración entera.
-
-5. **Comprueba los recuentos** en las dos bases y compáralos:
-
-   ```sql
-   select (select count(*) from users) users, (select count(*) from households) hogares,
-          (select count(*) from pantry_items) despensa, (select count(*) from recipes) recetas;
-   ```
-
-6. **Cierra el firewall:**
-
-   ```bash
-   az postgres flexible-server firewall-rule delete -g rg-cellier --server-name "$PG" \
-     --name migracion-temporal --yes
-   ```
-
-7. Borra `railway-datos.dump` de tu disco cuando ya no lo necesites: tiene los correos de
-   los usuarios.
-
-Las sesiones abiertas en la web de Railway no pasan a Azure: los tokens viven en el
-navegador, asociados al dominio viejo. Cada usuario vuelve a iniciar sesión una vez en la
-URL nueva.
-
-## 7. Apagar Railway
-
-Cuando la app de Azure esté verificada y, si se migró, los recuentos coincidan:
-
-1. **Backup final completo** de Railway, para guardarlo fuera de Railway:
-
-   ```bash
-   pg_dump "$RAILWAY_URL" --format=custom --file=railway-final-$(date +%F).dump
-   ```
-
-2. **Quita el origen de Railway** en Google Cloud Console (mismo sitio que en el paso 5).
-3. **Borra el proyecto en Railway**, desde la pestaña *Danger* de los ajustes del proyecto.
-   Así se borran la app y el Postgres, y dejan de consumir. La variable `DB_SSLMODE=prefer` que
-   se añadió allí se va con el proyecto.
-4. El README raíz deja de describir Railway como destino en el mismo cambio que fija la
-   decisión sobre la réplica mínima.

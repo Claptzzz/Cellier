@@ -9,6 +9,8 @@ Backend Spring Boot y frontend Angular viven en el mismo repositorio y se empaqu
 .
 ├── backend/     Spring Boot 4.1.1 · Java 25 · Maven
 ├── frontend/    Angular 22 · standalone · signals · zoneless · TailwindCSS v4
+├── mobile/      App móvil (fase 2, en curso)
+├── infra/       Bicep de Azure y script de despliegue
 ├── docs/        ADRs y documentación de diseño
 └── docker-compose.yml
 ```
@@ -194,19 +196,19 @@ iterar en la API).
 ## Despliegue
 
 La aplicación se despliega como **una sola imagen de contenedor**: el mismo proceso sirve la
-API y la SPA. La plataforma de destino es [Railway](https://railway.app), que construye desde
-el `Dockerfile` de la raíz, inyecta el puerto por `PORT` y conecta un servicio PostgreSQL
-aparte.
+API y la SPA. Corre en **Azure Container Apps**, con **Azure Database for PostgreSQL Flexible
+Server** como base de datos.
 
-La migración a **Azure** (Container Apps + PostgreSQL Flexible Server) está en curso: la
-infraestructura como código y el paso a paso viven en [`infra/README.md`](infra/README.md).
-Esta sección seguirá describiendo Railway hasta que Azure esté verificado.
+Hay entrega continua, pero no despliegue automático:
 
-> **Antes de desplegar en Railway una versión con `DB_SSLMODE`**, añade en las variables del
-> servicio `DB_SSLMODE=prefer`. Desde esa versión el perfil `prod` exige TLS hacia Postgres
-> (`require`) y, si el Postgres de Railway no lo ofrece, la aplicación no arranca. Con
-> `prefer` se conserva exactamente el comportamiento anterior: TLS si el servidor lo ofrece,
-> texto plano si no. Ver [Variables de entorno en producción](#variables-de-entorno-en-producción).
+1. Cada push a `main` con CI en verde construye la imagen y la sube a `ghcr.io`, etiquetada
+   con el SHA del commit ([`deploy-azure.yml`](.github/workflows/deploy-azure.yml)).
+2. El despliegue es **manual**, con [`infra/desplegar.sh`](infra/desplegar.sh). El tenant de
+   la universidad no permite crear la identidad federada que GitHub necesitaría para entrar
+   en Azure.
+
+La infraestructura, el paso a paso, cómo volver atrás y el arranque en frío están en
+[`infra/README.md`](infra/README.md).
 
 ### Construir la imagen
 
@@ -221,7 +223,8 @@ Dos etapas, Java 25 en ambas (la misma versión que `<java.version>` en `backend
    Imagen Debian y no Alpine a propósito: el Node que descarga `frontend-maven-plugin` está
    enlazado contra glibc y en musl no arranca. Por el mismo motivo la etapa instala
    `libatomic1`, sin el cual Node 26 muere con `error while loading shared libraries`.
-2. **Runtime** — `eclipse-temurin:25-jre`, usuario sin privilegios, solo el JAR.
+2. **Runtime** — `eclipse-temurin:25-jre`, usuario sin privilegios, la aplicación extraída
+   del JAR y su [caché AOT](infra/README.md#caché-aot-de-arranque), que acorta el arranque.
 
 `GOOGLE_CLIENT_ID` va como *build arg* porque `frontend/scripts/sync-environment.mjs` lo
 **inlina en el bundle de Angular** en tiempo de compilación. No es un secreto en sentido
@@ -272,7 +275,7 @@ desarrollo.
 | `GOOGLE_CLIENT_ID` | **sí** | — | Client id de OAuth de Google. Se exige como `aud` de cada ID token. **Debe ser el mismo** que se pasó como build arg al construir la imagen, o el login falla con un token que el backend rechaza |
 | `JWT_SECRET` | **sí** | — | Clave HMAC de los access token. **Mínimo 32 bytes.** Genera una con `openssl rand -base64 48` y no reutilices la del `.env.example`: está en el repositorio y cualquiera podría firmar tokens válidos |
 | `DB_SSLMODE` | no | `require` | `sslmode` del driver JDBC de PostgreSQL. `require` cifra la conexión y **falla** si el servidor no ofrece TLS, en vez de caer a texto plano. Valores útiles: `disable`, `prefer`, `require`, `verify-full`. En `dev` y `test` el valor por defecto es `prefer`, el mismo que aplica el driver si no se indica nada |
-| `PORT` | no | `8080` | Puerto de escucha. Railway lo inyecta solo; en local no hace falta |
+| `PORT` | no | `8080` | Puerto de escucha. En Azure lo fija el Bicep; en local no hace falta |
 | `JWT_ISSUER` | no | `https://cellier.app` | Valor del claim `iss` de los tokens que emite Cellier |
 | `DB_POOL_MAX` | no | `10` | Tamaño máximo del pool de Hikari |
 | `LOG_LEVEL_CELLIER` | no | `INFO` | Nivel de log del paquete `com.cellier` |
@@ -296,22 +299,11 @@ el almacén de certificados de la JRE, o copiar la CA en la imagen. Cualquiera d
 tiene que probarse contra el servidor real de Azure, porque esa CA no se puede reproducir en
 local.
 
-#### Si la plataforma es Railway
-
-El servicio PostgreSQL de Railway publica sus credenciales con **otros nombres**
-(`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`) y un `DATABASE_URL` que **no es
-una URL JDBC**. Hay que mapearlas a mano en las variables del servicio:
-
-```
-DB_HOST     = ${{Postgres.PGHOST}}
-DB_PORT     = ${{Postgres.PGPORT}}
-DB_NAME     = ${{Postgres.PGDATABASE}}
-DB_USER     = ${{Postgres.PGUSER}}
-DB_PASSWORD = ${{Postgres.PGPASSWORD}}
-```
+#### Healthcheck
 
 Como *healthcheck* se usa `/actuator/health`, que es público: no pide token y devuelve 200 en
-cuanto la aplicación está lista. El resto de `/actuator/**` sí exige autenticación.
+cuanto la aplicación está lista. Con la misma regla son públicas sus subrutas, como
+`/actuator/health/liveness`. El resto de `/actuator/**` sí exige autenticación.
 
 ### Qué hace Flyway en el primer arranque
 
