@@ -126,10 +126,15 @@ definiciones distintas de «tiene sesión»: uno miraba el refresh token, el otr
 
 - **La sesión sigue en pie** → el problema es el servidor. A `/reconnect`, con reintento.
   Mandar a `/login` sería mentir, y además reabre el bucle.
-- **La sesión ya no está** → el interceptor la limpió tras un refresco fallido. A `/login`.
+- **La sesión ya no está** → el servidor respondió 401 al renovarla, o se cerró en otra
+  pestaña, y el interceptor la limpió. A `/login`.
 
 Un 502 no invalida una sesión. Borrar el refresh token por una caída del servidor obligaría
 a volver a entrar con Google cuando la sesión nunca dejó de ser válida.
+
+**Y una tercera: la sesión es ya de otra persona**, que entró en otra pestaña. La petición
+pendiente se descarta, porque reintentarla la registraría a nombre de quien no la hizo, y la
+app se recarga entera: los servicios con estado guardan datos de la persona anterior.
 
 ## 4. `position: fixed` dentro del top layer vuelve a mirar a sus ancestros
 

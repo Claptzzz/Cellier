@@ -1,9 +1,10 @@
 import { HttpErrorResponse, HttpEvent, HttpHandlerFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { BehaviorSubject, Observable, catchError, filter, switchMap, take, throwError } from 'rxjs';
+import { Observable, catchError, finalize, shareReplay, switchMap, throwError } from 'rxjs';
 
-import { AuthService } from './auth.service';
+import type { AuthResponse } from './auth.models';
+import { AuthService, NoSessionError, RELOAD_APP, SessionReplacedError } from './auth.service';
 
 /**
  * Rutas que se autentican por sí mismas. Ponerles el Bearer sería, además de
@@ -13,16 +14,14 @@ import { AuthService } from './auth.service';
 const AUTH_FREE_PATHS = ['/api/v1/auth/', '/api/v1/health'];
 
 /**
- * Estado del refresco, compartido por todas las peticiones en vuelo.
+ * La renovación en curso, compartida por todas las peticiones que reciben un 401.
  *
- * `refreshing` evita que diez peticiones que fallan a la vez disparen diez
- * refrescos: el backend ROTA el refresh token en cada canje y revoca todas las
- * sesiones si detecta reutilización, así que dos refrescos simultáneos con el
- * mismo token cerrarían la sesión del usuario. Sólo el primero refresca; el
- * resto espera en `freshToken` y reintenta con el token nuevo.
+ * Diez peticiones que fallan a la vez no pueden disparar diez renovaciones: el backend ROTA
+ * el refresh token en cada canje y revoca todas las sesiones si detecta reutilización. La
+ * primera la inicia y las demás se suscriben a la misma, así que todas terminan como ella:
+ * con el token nuevo o con el error.
  */
-let refreshing = false;
-const freshToken = new BehaviorSubject<string | null>(null);
+let renewal: Observable<AuthResponse> | null = null;
 
 function isAuthFree(url: string): boolean {
   return AUTH_FREE_PATHS.some((path) => url.includes(path));
@@ -38,6 +37,7 @@ export function authInterceptor(
 ): Observable<HttpEvent<unknown>> {
   const auth = inject(AuthService);
   const router = inject(Router);
+  const reloadApp = inject(RELOAD_APP);
 
   if (isAuthFree(request.url)) {
     return next(request);
@@ -53,43 +53,53 @@ export function authInterceptor(
         return throwError(() => error);
       }
 
-      // Ya hay un refresco en curso: espera al token nuevo y reintenta.
-      if (refreshing) {
-        return freshToken.pipe(
-          filter((value): value is string => value !== null),
-          take(1),
-          switchMap((value) => next(withBearer(request, value))),
-        );
-      }
-
-      refreshing = true;
-      freshToken.next(null);
-
-      return auth.refresh().pipe(
-        switchMap((response) => {
-          refreshing = false;
-          // Libera la cola: las peticiones encoladas reintentan con este token.
-          freshToken.next(response.accessToken);
-          return next(withBearer(request, response.accessToken));
-        }),
-        catchError((refreshError: unknown) => {
-          // El refresco falló: la sesión no se puede salvar. Se limpia y se
-          // manda a /login guardando a dónde quería ir.
-          refreshing = false;
-          freshToken.next(null);
-          auth.clearSession();
-          void router.navigate(['/login'], {
-            queryParams: { redirect: router.url },
-          });
-          return throwError(() => refreshError);
-        }),
+      renewal ??= startRenewal(auth, router, reloadApp);
+      // El reintento queda fuera de la renovación: si falla, el error es de esa petición y
+      // no dice nada de la sesión.
+      return renewal.pipe(
+        switchMap((response) => next(withBearer(request, response.accessToken))),
       );
     }),
   );
 }
 
+function startRenewal(
+  auth: AuthService,
+  router: Router,
+  reloadApp: () => void,
+): Observable<AuthResponse> {
+  return auth.refresh().pipe(
+    catchError((error: unknown) => {
+      if (error instanceof SessionReplacedError) {
+        // Reintentar lo pendiente lo registraría a nombre de quien no lo hizo. Se descarta,
+        // y la app arranca de nuevo porque todo lo que tiene en memoria es de la anterior.
+        reloadApp();
+      } else if (isSessionOver(error)) {
+        auth.clearSession();
+        void router.navigate(['/login'], {
+          queryParams: { redirect: router.url },
+        });
+      }
+      return throwError(() => error);
+    }),
+    finalize(() => (renewal = null)),
+    // Sin refCount: si se cancela la petición que la inició, el canje sigue. El servidor ya
+    // puede haber rotado el token, y sin su respuesta la pestaña se quedaría con uno gastado.
+    shareReplay({ bufferSize: 1, refCount: false }),
+  );
+}
+
+/**
+ * Sólo un 401 al canjear, o no tener qué canjear, dice que la sesión terminó. Un 502 o un
+ * corte de red no dicen nada de ella: el servidor escala a cero y tarda en arrancar.
+ */
+function isSessionOver(error: unknown): boolean {
+  return (
+    error instanceof NoSessionError || (error instanceof HttpErrorResponse && error.status === 401)
+  );
+}
+
 /** Sólo para tests: reinicia el estado compartido entre casos. */
 export function resetAuthInterceptorState(): void {
-  refreshing = false;
-  freshToken.next(null);
+  renewal = null;
 }

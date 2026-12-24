@@ -1,5 +1,5 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DOCUMENT, Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, defer, firstValueFrom, from, of, tap, throwError, timeout } from 'rxjs';
 
 import { ThemeService } from '../theme/theme.service';
@@ -15,6 +15,35 @@ export const REFRESH_TOKEN_STORAGE_KEY = 'cellier.refreshToken';
 
 /** Bloqueo del navegador que comparten todas las pestañas al canjear el refresh token. */
 export const REFRESH_LOCK_NAME = 'cellier.refresh';
+
+/** No queda refresh token que canjear: la sesión se cerró, quizá en otra pestaña. */
+export class NoSessionError extends Error {
+  constructor() {
+    super('No hay refresh token que canjear');
+  }
+}
+
+/** El refresh token guardado es ya de otra persona, que entró en otra pestaña. */
+export class SessionReplacedError extends Error {
+  constructor() {
+    super('La sesión es ahora de otra persona');
+  }
+}
+
+/**
+ * Vuelve a arrancar la aplicación desde la raíz, con una recarga de verdad y no navegando.
+ *
+ * <p>Hace falta cuando cambia la persona: la despensa, las plantillas, las recetas y las
+ * escrituras a medio enviar viven en servicios que duran lo que la página, y todo eso es de
+ * la anterior.
+ */
+export const RELOAD_APP = new InjectionToken<() => void>('RELOAD_APP', {
+  providedIn: 'root',
+  factory: () => {
+    const document = inject(DOCUMENT);
+    return () => document.location.assign('/');
+  },
+});
 
 /**
  * Cuánto se espera al perfil antes de dar el arranque por perdido.
@@ -132,11 +161,11 @@ export class AuthService {
   private exchangeRefreshToken(): Observable<AuthResponse> {
     const refreshToken = this.currentRefreshToken();
     if (!refreshToken) {
-      return throwError(() => new Error('No hay refresh token que canjear'));
+      return throwError(() => new NoSessionError());
     }
     return this.http
       .post<AuthResponse>('/api/v1/auth/refresh', { refreshToken })
-      .pipe(tap((response) => this.applySession(response)));
+      .pipe(tap((response) => this.applyRenewal(response)));
   }
 
   /**
@@ -219,6 +248,20 @@ export class AuthService {
       });
     }
     this.clearSession();
+  }
+
+  /**
+   * Si la sesión renovada es de otra persona, de ella sólo se guarda el refresh token: el
+   * canje ya gastó el anterior y sin el nuevo perdería su sesión. Su access token no llega a
+   * la memoria de esta pestaña, que sigue enseñando los datos de quien estaba antes.
+   */
+  private applyRenewal(response: AuthResponse): void {
+    const current = this.userSignal();
+    if (current && current.id !== response.user.id) {
+      this.setRefreshToken(response.refreshToken);
+      throw new SessionReplacedError();
+    }
+    this.applySession(response);
   }
 
   /**

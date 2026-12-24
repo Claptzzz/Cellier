@@ -1,9 +1,10 @@
-import type { BrowserContext, Page, Request, Route } from '@playwright/test';
+import type { BrowserContext, Page, Request } from '@playwright/test';
 
 import { BACKEND_BASE_URL } from '../playwright.config';
 import { expect, test } from '../support/fixtures';
 import { SEED_USERS, seedBaseFixture, testLogin } from '../support/seed';
 import type { SeedFixture } from '../support/seed';
+import { abrirDespensa, enlace, rechazar, vigilarRenovacion } from '../support/sesion';
 
 /**
  * Flujo 8: varias pestañas de la misma sesión renuevan sin cerrarla.
@@ -136,16 +137,6 @@ test.describe('Varias pestañas de la misma sesión', () => {
   }
 });
 
-/** Carga la página entera, así que la pestaña renueva: el access token vive en memoria. */
-async function abrirDespensa(page: Page): Promise<void> {
-  await page.goto('/pantry');
-  await expect(page.getByText('Huevos').first()).toBeVisible();
-}
-
-function enlace(page: Page, nombre: string) {
-  return page.getByRole('link', { name: nombre, exact: true }).filter({ visible: true }).first();
-}
-
 function tokenDe(peticion: Request): string {
   return (peticion.postDataJSON() as { refreshToken: string }).refreshToken;
 }
@@ -161,27 +152,6 @@ async function caducarYNavegar(page: Page): Promise<void> {
   );
   await enlace(page, 'Recetas').click();
   await expect(page.getByText('Tortilla de huevo').first()).toBeVisible();
-}
-
-/**
- * Si la pestaña ya renovó desde ahora. No vale comparar el Bearer: el JWT lleva la hora en
- * segundos, y dos renovaciones en el mismo segundo dan un access token idéntico.
- */
-function vigilarRenovacion(page: Page): () => boolean {
-  let renovado = false;
-  page.on('response', (respuesta) => {
-    renovado ||= respuesta.url().endsWith('/api/v1/auth/refresh') && respuesta.ok();
-  });
-  return () => renovado;
-}
-
-/** El 401 del servidor ante un access token caducado. */
-function rechazar(ruta: Route): Promise<void> {
-  return ruta.fulfill({
-    status: 401,
-    contentType: 'application/problem+json',
-    body: '{"status":401}',
-  });
 }
 
 function contarRenovaciones(context: BrowserContext): () => number {
