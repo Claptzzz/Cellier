@@ -381,14 +381,15 @@ frontend ya corriendo: Playwright arranca los suyos.
 ## Integración continua
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre **en cada push a `main` y en
-cada pull request**, con dos trabajos en paralelo:
+cada pull request**, con tres trabajos en paralelo:
 
 | Trabajo | Qué hace |
 |---|---|
-| **Backend** | `actions/setup-java` con Temurin 25 y caché de Maven, y `./mvnw -B -ntp verify` desde `backend/` |
+| **Backend** | `actions/setup-java` con Temurin 25 y caché de Maven, y `./mvnw -B -ntp verify` desde `backend/`. Después comprueba que `docs/openapi.json` está al día |
+| **Contrato** | Compara `docs/openapi.json` con el de la rama de destino y falla si hay un cambio incompatible ([política](docs/politica-compatibilidad-api.md)) |
 | **Frontend** | `actions/setup-node` con caché de npm sobre `frontend/package-lock.json`, y `npm ci`, `npm test` y `npm run build` desde `frontend/` |
 
-Los dos son independientes a propósito: si el frontend falla, el resultado del backend sigue
+Son independientes a propósito: si el frontend falla, el resultado del backend sigue
 siendo útil.
 
 El trabajo del backend **no declara ningún servicio de base de datos**. La suite usa
