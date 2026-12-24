@@ -1,6 +1,6 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, of, tap, timeout } from 'rxjs';
+import { Observable, catchError, defer, firstValueFrom, from, of, tap, throwError, timeout } from 'rxjs';
 
 import { ThemeService } from '../theme/theme.service';
 import { SKIP_ERROR_TOAST } from './error.interceptor';
@@ -12,6 +12,9 @@ import type { AuthResponse, UserProfile } from './auth.models';
  * cualquier XSS sin ganar nada, porque se puede volver a pedir con el refresh.
  */
 export const REFRESH_TOKEN_STORAGE_KEY = 'cellier.refreshToken';
+
+/** Bloqueo del navegador que comparten todas las pestañas al canjear el refresh token. */
+export const REFRESH_LOCK_NAME = 'cellier.refresh';
 
 /**
  * Cuánto se espera al perfil antes de dar el arranque por perdido.
@@ -37,6 +40,12 @@ export class AuthService {
    * propio diálogo, no en un aviso flotante genérico.
    */
   private readonly handledByCaller = new HttpContext().set(SKIP_ERROR_TOAST, true);
+
+  /**
+   * Si `localStorage` funciona. Con el almacenamiento bloqueado la sesión sólo existe en la
+   * memoria de esta pestaña, y un `null` al releer no significa que la hayan cerrado en otra.
+   */
+  private storageAvailable = true;
 
   private readonly accessTokenSignal = signal<string | null>(null);
   private readonly refreshTokenSignal = signal<string | null>(this.readStoredRefreshToken());
@@ -86,11 +95,44 @@ export class AuthService {
    * Canjea el refresh token. Lo consume el interceptor ante un 401 y también el
    * arranque de la app. No agrega la cabecera Authorization: se autentica con el
    * propio refresh token.
+   *
+   * <p>El refresh token es uno solo para todas las pestañas y el backend cierra TODAS las
+   * sesiones del usuario, también las de otros dispositivos, si ve dos veces el mismo. De
+   * ahí las dos precauciones: se relee de `localStorage` justo antes de canjearlo, porque
+   * otra pestaña puede haberlo rotado, y se canjea con un bloqueo entre pestañas, para que
+   * ninguna lo lea mientras otra lo está rotando.
    */
   refresh(): Observable<AuthResponse> {
-    const refreshToken = this.refreshTokenSignal();
+    return defer(() => {
+      // El tipo del DOM lo da siempre por presente, pero no existe en navegadores antiguos
+      // ni fuera de un contexto seguro (http en una IP de la red local).
+      const locks = navigator.locks as LockManager | undefined;
+      return locks ? from(this.exchangeWithLock(locks)) : this.exchangeRefreshToken();
+    });
+  }
+
+  /** Si el navegador niega el bloqueo, se canjea sin él: releer ya evita casi todos los choques. */
+  private async exchangeWithLock(locks: LockManager): Promise<AuthResponse> {
+    let acquired = false;
+    const exchange = () => {
+      acquired = true;
+      // El bloqueo se suelta cuando la respuesta ya está guardada, no cuando se envía.
+      return firstValueFrom(this.exchangeRefreshToken());
+    };
+    try {
+      return await locks.request(REFRESH_LOCK_NAME, exchange);
+    } catch (error) {
+      if (acquired) {
+        throw error;
+      }
+      return exchange();
+    }
+  }
+
+  private exchangeRefreshToken(): Observable<AuthResponse> {
+    const refreshToken = this.currentRefreshToken();
     if (!refreshToken) {
-      throw new Error('No hay refresh token que canjear');
+      return throwError(() => new Error('No hay refresh token que canjear'));
     }
     return this.http
       .post<AuthResponse>('/api/v1/auth/refresh', { refreshToken })
@@ -169,7 +211,7 @@ export class AuthService {
 
   /** Revoca en el servidor y limpia el cliente pase lo que pase. */
   logout(): void {
-    const refreshToken = this.refreshTokenSignal();
+    const refreshToken = this.currentRefreshToken();
     if (refreshToken) {
       this.http.post<void>('/api/v1/auth/logout', { refreshToken }).subscribe({
         next: () => {},
@@ -207,6 +249,15 @@ export class AuthService {
     this.setRefreshToken(null);
   }
 
+  /**
+   * El refresh token vigente, que puede haber guardado otra pestaña. `null` si otra pestaña
+   * cerró la sesión: el que recuerda ésta ya está revocado y enviarlo contaría como reuso.
+   */
+  private currentRefreshToken(): string | null {
+    const stored = this.readStoredRefreshToken();
+    return this.storageAvailable ? stored : this.refreshTokenSignal();
+  }
+
   private setRefreshToken(token: string | null): void {
     this.refreshTokenSignal.set(token);
     try {
@@ -215,7 +266,9 @@ export class AuthService {
       } else {
         localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
       }
+      this.storageAvailable = true;
     } catch {
+      this.storageAvailable = false;
       // Almacenamiento bloqueado: la sesión dura lo que la pestaña.
     }
   }
@@ -224,6 +277,7 @@ export class AuthService {
     try {
       return localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY);
     } catch {
+      this.storageAvailable = false;
       return null;
     }
   }
