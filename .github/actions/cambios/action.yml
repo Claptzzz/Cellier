@@ -1,0 +1,47 @@
+# Decide si el job que la llama tiene algo que comprobar. Necesita un checkout con
+# fetch-depth: 0 y los permisos contents: read y actions: read.
+name: Cambios
+description: Dice si un job de CI tiene que correr, segun los archivos que cambiaron.
+
+inputs:
+  job:
+    description: Nombre del job en .github/scripts/detectar-cambios.sh.
+    required: true
+
+outputs:
+  correr:
+    description: "'false' si no hay nada que comprobar. Comparar siempre con != 'false'."
+    value: ${{ steps.detectar.outputs.correr }}
+  base:
+    description: Commit con el que se comparo, o vacio si no se pudo determinar.
+    value: ${{ steps.base.outputs.base }}
+
+runs:
+  using: composite
+  steps:
+    # En una PR, la rama de destino. En main, el ultimo commit que CI dio por VERDE, no el
+    # push anterior: si aquel fallo o se cancelo (cancel-in-progress), compararse con el daria
+    # verde a un commit que arrastra algo sin verificar, y deploy-azure.yml publica con ese verde.
+    - id: base
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        BASE_PR: ${{ github.event.pull_request.base.sha }}
+      run: |
+        base=$BASE_PR
+        if [ "$GITHUB_EVENT_NAME" = push ]; then
+          base=$(gh api --method GET \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+            -f branch="$GITHUB_REF_NAME" -f event=push -f status=success -f per_page=1 \
+            --jq '.workflow_runs[0].head_sha // empty') || {
+            echo "::warning::No se pudo consultar el ultimo CI en verde: el job corre entero."
+            base=
+          }
+        fi
+        echo "base=$base" >> "$GITHUB_OUTPUT"
+    - id: detectar
+      shell: bash
+      env:
+        JOB: ${{ inputs.job }}
+        BASE: ${{ steps.base.outputs.base }}
+      run: .github/scripts/detectar-cambios.sh "$JOB" "$BASE"

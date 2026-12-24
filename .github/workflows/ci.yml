@@ -1,7 +1,12 @@
 # Integracion continua de Cellier.
 #
-# Tres trabajos en paralelo porque no dependen unos de otros: si el frontend falla,
-# quiero saber igualmente si el backend esta bien, y al reves.
+# Trabajos en paralelo porque no dependen unos de otros: si el frontend falla, quiero
+# saber igualmente si el backend esta bien, y al reves.
+#
+# Cada trabajo arranca SIEMPRE y decide dentro si hay algo suyo que comprobar
+# (.github/actions/cambios). Con "paths" en el workflow, el check no apareceria y no se
+# sabria si no hacia falta o si no llego a correr. Los pasos comparan con != 'false': si la
+# decision faltara, el trabajo corre entero.
 #
 # Lo que este pipeline NO hace, a proposito: los scripts del arnes visual
 # (scripts/shots.mjs y scripts/verify-reachability.mjs). Necesitan un servidor de
@@ -14,6 +19,11 @@ on:
     branches: [main]
   pull_request:
 
+# actions: read es para buscar el ultimo CI en verde de main (.github/actions/cambios).
+permissions:
+  contents: read
+  actions: read
+
 # Un push nuevo sobre la misma rama cancela la ejecucion anterior: en una rama activa
 # solo interesa el resultado del ultimo commit.
 concurrency:
@@ -21,6 +31,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  filtros:
+    name: Filtros · el detector sabe decir que si y que no
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Falsificar el detector de cambios
+        run: .github/scripts/probar-detector.sh
+
   backend:
     name: Backend · mvnw verify
     runs-on: ubuntu-latest
@@ -32,8 +53,18 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Hace falta la historia para comparar con la base, no solo la punta.
+          fetch-depth: 0
+
+      - name: Detectar cambios
+        id: cambios
+        uses: ./.github/actions/cambios
+        with:
+          job: backend
 
       - name: Preparar Java 25
+        if: steps.cambios.outputs.correr != 'false'
         uses: actions/setup-java@v6
         with:
           # La misma que <java.version> en backend/pom.xml. Si se sube alli, se sube aqui.
@@ -45,12 +76,14 @@ jobs:
       # corriendo, asi que no hace falta ningun servicio declarado en el workflow: si
       # algun dia se cambia de runner, esto es lo primero que deja de funcionar.
       - name: Verificar
+        if: steps.cambios.outputs.correr != 'false'
         working-directory: backend
         run: ./mvnw -B -ntp verify
 
       # El build acaba de regenerar docs/openapi.json (OpenApiContractTest). Si difiere del
       # versionado, el job "contrato" estaria comparando un archivo que no describe esta API.
       - name: Comprobar que docs/openapi.json esta al dia
+        if: steps.cambios.outputs.correr != 'false'
         run: |
           if ! git diff --exit-code -- docs/openapi.json; then
             echo "::error file=docs/openapi.json::La API cambio y docs/openapi.json no se actualizo."
@@ -64,8 +97,6 @@ jobs:
     name: Contrato · compatibilidad de la API
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      contents: read
     env:
       OASDIFF_VERSION: 1.46.0
       # sha256 de oasdiff_<version>_linux_amd64.tar.gz, de checksums.txt de la release.
@@ -75,13 +106,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # Hace falta el commit base, no solo la punta.
+          # Hace falta la historia para comparar con la base, no solo la punta.
           fetch-depth: 0
+
+      - name: Detectar cambios
+        id: cambios
+        uses: ./.github/actions/cambios
+        with:
+          job: contrato
 
       # El binario y no oasdiff/oasdiff-action: asi el mismo script corre en local, y no hay
       # que dar permiso de escritura en las PR ni desactivar la subida de la comparacion a
       # oasdiff.com, que la accion trae encendida.
       - name: Instalar oasdiff
+        if: steps.cambios.outputs.correr != 'false'
         run: |
           tar="$RUNNER_TEMP/oasdiff.tar.gz"
           curl -fsSL --retry 3 -o "$tar" \
@@ -92,12 +130,15 @@ jobs:
           echo "OASDIFF=$RUNNER_TEMP/oasdiff/oasdiff" >> "$GITHUB_ENV"
 
       - name: Comprobar que el comparador sabe fallar
+        if: steps.cambios.outputs.correr != 'false'
         run: .github/scripts/probar-comparador.sh
 
-      # En una PR, contra la rama de destino; en un push a main, contra lo que habia antes.
+      # En una PR, contra la rama de destino; en un push a main, contra el ultimo CI en verde,
+      # y si no se pudo averiguar, contra lo que habia antes.
       - name: Comparar con la version anterior
+        if: steps.cambios.outputs.correr != 'false'
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ steps.cambios.outputs.base || github.event.before }}
         run: .github/scripts/comparar-contrato.sh "$BASE"
 
   frontend:
@@ -107,8 +148,18 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Hace falta la historia para comparar con la base, no solo la punta.
+          fetch-depth: 0
+
+      - name: Detectar cambios
+        id: cambios
+        uses: ./.github/actions/cambios
+        with:
+          job: frontend
 
       - name: Preparar Node
+        if: steps.cambios.outputs.correr != 'false'
         uses: actions/setup-node@v7
         with:
           # La misma que <frontend.node.version> en backend/pom.xml, sin la v: asi el
@@ -119,14 +170,17 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Instalar dependencias
+        if: steps.cambios.outputs.correr != 'false'
         working-directory: frontend
         run: npm ci
 
       - name: Tests
+        if: steps.cambios.outputs.correr != 'false'
         working-directory: frontend
         run: npm test
 
       - name: Build de produccion
+        if: steps.cambios.outputs.correr != 'false'
         working-directory: frontend
         # scripts/sync-environment.mjs inlina el client id en el bundle de Angular. En el
         # runner no hay .env, asi que lo lee de aqui: el script da prioridad a
@@ -144,6 +198,7 @@ jobs:
       # pipeline pasaria en verde con un bundle que no puede iniciar sesion con Google.
       # Un paso que solo sabe decir que si no se distingue de uno roto.
       - name: Comprobar que el client id llego al bundle
+        if: steps.cambios.outputs.correr != 'false'
         working-directory: frontend
         env:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
