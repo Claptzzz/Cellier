@@ -381,16 +381,24 @@ frontend ya corriendo: Playwright arranca los suyos.
 ## Integración continua
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre **en cada push a `main` y en
-cada pull request**, con tres trabajos en paralelo:
+cada pull request**, con estos trabajos en paralelo:
 
 | Trabajo | Qué hace |
 |---|---|
+| **Filtros** | Comprueba que el detector de cambios sabe decir que sí y que no |
 | **Backend** | `actions/setup-java` con Temurin 25 y caché de Maven, y `./mvnw -B -ntp verify` desde `backend/`. Después comprueba que `docs/openapi.json` está al día |
 | **Contrato** | Compara `docs/openapi.json` con el de la rama de destino y falla si hay un cambio incompatible ([política](docs/politica-compatibilidad-api.md)) |
 | **Frontend** | `actions/setup-node` con caché de npm sobre `frontend/package-lock.json`, y `npm ci`, `npm test` y `npm run build` desde `frontend/` |
 
 Son independientes a propósito: si el frontend falla, el resultado del backend sigue
 siendo útil.
+
+Todos arrancan siempre, y cada uno decide dentro si hay algo suyo que comprobar
+([`detectar-cambios.sh`](.github/scripts/detectar-cambios.sh)). Si no lo hay, termina en verde
+en segundos y su resumen lo dice. Un cambio en `docs/openapi.json` dispara backend y contrato;
+uno en `ci.yml` o en el propio detector, todos. En `main` se compara con el último commit que
+CI dio por verde, no con el push anterior: así un fallo o una cancelación no quedan tapados por
+el siguiente merge. Si la base no se puede determinar, el trabajo corre entero.
 
 El trabajo del backend **no declara ningún servicio de base de datos**. La suite usa
 Testcontainers, que levanta su propio PostgreSQL contra el Docker que ya trae
