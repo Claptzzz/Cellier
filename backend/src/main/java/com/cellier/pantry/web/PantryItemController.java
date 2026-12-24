@@ -314,9 +314,8 @@ public class PantryItemController {
                     se reescribe cuando alguien deja el hogar.
                     """)
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Una página del historial.",
+            @ApiResponse(responseCode = "200", description = "Una página del historial.", useReturnTypeSchema = true,
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
-                            schema = @Schema(implementation = PageResponse.class),
                             examples = @ExampleObject(name = "historial", value = EXAMPLE_MOVEMENTS))),
             @ApiResponse(responseCode = "401", description = "Falta el access token, o no es válido.",
                     content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,

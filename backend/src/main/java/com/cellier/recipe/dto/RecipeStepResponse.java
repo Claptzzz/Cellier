@@ -6,10 +6,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @Schema(name = "RecipeStepResponse", description = "Un paso de la preparación.")
 public record RecipeStepResponse(
 
-        @Schema(description = "Posición del paso, empezando en 1.", example = "1")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Posición del paso, empezando en 1.", example = "1")
         int position,
 
-        @Schema(description = "El texto de la instrucción.",
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "El texto de la instrucción.",
                 example = "Pelar y laminar las manzanas.")
         String instruction
 ) {

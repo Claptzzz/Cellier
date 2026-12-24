@@ -5534,7 +5534,8 @@
             "$ref" : "#/components/schemas/UserProfile",
             "description" : "Perfil del usuario autenticado."
           }
-        }
+        },
+        "required" : [ "accessToken", "expiresIn", "refreshToken", "user" ]
       },
       "CreateHouseholdRequest" : {
         "type" : "object",
@@ -5740,7 +5741,8 @@
             "description" : "Identificador del servicio que responde.",
             "example" : "cellier"
           }
-        }
+        },
+        "required" : [ "service", "status" ]
       },
       "HouseholdDetail" : {
         "type" : "object",
@@ -5780,7 +5782,8 @@
             "description" : "Fecha de creación del hogar.",
             "example" : "2026-09-03T18:42:11Z"
           }
-        }
+        },
+        "required" : [ "createdAt", "id", "joinCode", "memberCount", "name", "role" ]
       },
       "HouseholdMember" : {
         "type" : "object",
@@ -5819,7 +5822,8 @@
             "description" : "Fecha en que se incorporó al hogar.",
             "example" : "2026-09-03T18:42:11Z"
           }
-        }
+        },
+        "required" : [ "displayName", "email", "joinedAt", "role", "userId" ]
       },
       "HouseholdSummary" : {
         "type" : "object",
@@ -5848,7 +5852,8 @@
             "description" : "Número de personas que pertenecen al hogar.",
             "example" : 3
           }
-        }
+        },
+        "required" : [ "id", "memberCount", "name", "role" ]
       },
       "JoinCode" : {
         "type" : "object",
@@ -5859,7 +5864,8 @@
             "description" : "Código de 8 caracteres. Sustituye al anterior, que deja de servir.",
             "example" : "K7M2QP9X"
           }
-        }
+        },
+        "required" : [ "joinCode" ]
       },
       "JoinRequest" : {
         "type" : "object",
@@ -5916,7 +5922,8 @@
             "description" : "Quién la resolvió: el administrador que la aprobó o rechazó, o el propio\nsolicitante si la canceló. Null mientras siga pendiente.",
             "example" : "3f1c9a2e-5b7d-4a10-9c88-2f0e6b4d1a73"
           }
-        }
+        },
+        "required" : [ "displayName", "email", "id", "requestedAt", "status", "userId" ]
       },
       "LogoutRequest" : {
         "type" : "object",
@@ -5970,7 +5977,8 @@
             "description" : "Cuándo se resolvió, o null si sigue pendiente.",
             "example" : "2026-09-04T10:02:44Z"
           }
-        }
+        },
+        "required" : [ "householdId", "householdName", "id", "status" ]
       },
       "Page" : {
         "type" : "object",
@@ -5979,7 +5987,9 @@
           "content" : {
             "type" : "array",
             "description" : "Los elementos de esta página.",
-            "items" : { }
+            "items" : {
+              "$ref" : "#/components/schemas/StockMovement"
+            }
           },
           "page" : {
             "type" : "integer",
@@ -6005,7 +6015,8 @@
             "description" : "Cuántas páginas hay en total.",
             "example" : 3
           }
-        }
+        },
+        "required" : [ "content", "page", "size", "totalElements", "totalPages" ]
       },
       "PantryItem" : {
         "type" : "object",
@@ -6049,7 +6060,8 @@
             "description" : "Versión del artículo. Cambia con cada modificación; sirve al cliente para\nsaber si lo que tiene en pantalla sigue siendo lo que hay.",
             "example" : 3
           }
-        }
+        },
+        "required" : [ "id", "product", "quantity", "version" ]
       },
       "PantryProduct" : {
         "type" : "object",
@@ -6077,7 +6089,8 @@
             "description" : "Categoría del producto, o null.",
             "example" : "Despensa"
           }
-        }
+        },
+        "required" : [ "id", "name", "unit" ]
       },
       "ProblemDetail" : {
         "type" : "object",
@@ -6132,7 +6145,8 @@
             "description" : "Categoría libre para agrupar en la despensa, o null.",
             "example" : "Despensa"
           }
-        }
+        },
+        "required" : [ "id", "name", "unit" ]
       },
       "QuantityRequest" : {
         "type" : "object",
@@ -6187,7 +6201,8 @@
               "$ref" : "#/components/schemas/RecipeIngredientAvailabilityResponse"
             }
           }
-        }
+        },
+        "required" : [ "availability", "generatedAt", "items", "missingCount", "recipeId", "recipeName" ]
       },
       "RecipeIngredientAvailabilityResponse" : {
         "type" : "object",
@@ -6240,7 +6255,8 @@
             "description" : "Si lo que hay en la despensa cubre lo que hace falta.",
             "example" : false
           }
-        }
+        },
+        "required" : [ "availableQuantity", "missingQuantity", "optional", "productId", "productName", "quantity", "sufficient", "unit" ]
       },
       "RecipeIngredientRequest" : {
         "type" : "object",
@@ -6321,7 +6337,8 @@
             "description" : "Si es opcional, no cuenta para decidir si la receta está lista.",
             "example" : false
           }
-        }
+        },
+        "required" : [ "optional", "productId", "productName", "quantity", "unit" ]
       },
       "RecipeResponse" : {
         "type" : "object",
@@ -6386,7 +6403,8 @@
               "$ref" : "#/components/schemas/RecipeStepResponse"
             }
           }
-        }
+        },
+        "required" : [ "id", "ingredients", "name", "steps" ]
       },
       "RecipeStepResponse" : {
         "type" : "object",
@@ -6403,7 +6421,8 @@
             "description" : "El texto de la instrucción.",
             "example" : "Pelar y laminar las manzanas."
           }
-        }
+        },
+        "required" : [ "instruction", "position" ]
       },
       "RecipeSummaryResponse" : {
         "type" : "object",
@@ -6455,7 +6474,8 @@
             "description" : "Cuándo se tocó por última vez.",
             "example" : "2026-09-02T11:20:00Z"
           }
-        }
+        },
+        "required" : [ "availability", "createdAt", "id", "ingredientCount", "missingCount", "name", "updatedAt" ]
       },
       "RefreshRequest" : {
         "type" : "object",
@@ -6497,6 +6517,47 @@
           }
         },
         "required" : [ "items" ]
+      },
+      "StockMovement" : {
+        "type" : "object",
+        "description" : "Un cambio de cantidad, con quién lo hizo y cuándo.",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Identificador del movimiento.",
+            "example" : "e2b1f704-9c38-4d56-a7e0-84f1c6b03d29"
+          },
+          "type" : {
+            "type" : "string",
+            "description" : "Qué clase de cambio fue. Una compra suma, un consumo resta, y un ajuste es una\ncorrección a mano.",
+            "enum" : [ "PURCHASE", "CONSUMPTION", "ADJUSTMENT" ],
+            "example" : "CONSUMPTION"
+          },
+          "delta" : {
+            "type" : "number",
+            "description" : "Cuánto cambió, con signo, en la unidad del producto. La suma de los deltas de\nun artículo es su cantidad actual.",
+            "example" : -240.0
+          },
+          "performedAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Cuándo se registró.",
+            "example" : "2026-09-12T14:05:33Z"
+          },
+          "performedByUserId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Quién lo hizo, o null si esa cuenta ya no está.",
+            "example" : "3f1c9a2e-5b7d-4a10-9c88-2f0e6b4d1a73"
+          },
+          "performedByName" : {
+            "type" : "string",
+            "description" : "Nombre de quien lo hizo, o null.",
+            "example" : "Ana Rivas"
+          }
+        },
+        "required" : [ "delta", "id", "performedAt", "type" ]
       },
       "TemplateItemRequest" : {
         "type" : "object",
@@ -6554,7 +6615,8 @@
             "description" : "Cuánto quiere tener el hogar. Siempre mayor que cero.",
             "example" : 10
           }
-        }
+        },
+        "required" : [ "desiredQuantity", "productId", "productName", "unit" ]
       },
       "TemplateReportItemResponse" : {
         "type" : "object",
@@ -6603,7 +6665,8 @@
             "enum" : [ "COMPLETE", "MISSING" ],
             "example" : "MISSING"
           }
-        }
+        },
+        "required" : [ "availableQuantity", "desiredQuantity", "missingQuantity", "productId", "productName", "status", "unit" ]
       },
       "TemplateReportResponse" : {
         "type" : "object",
@@ -6637,7 +6700,8 @@
               "$ref" : "#/components/schemas/TemplateReportItemResponse"
             }
           }
-        }
+        },
+        "required" : [ "generatedAt", "items", "summary", "templateId", "templateName" ]
       },
       "TemplateReportSummary" : {
         "type" : "object",
@@ -6660,7 +6724,8 @@
             "description" : "Proporción de líneas cubiertas, con dos decimales. Una plantilla vacía vale cero: sin líneas no hay nada cubierto que proclamar.",
             "example" : 0.67
           }
-        }
+        },
+        "required" : [ "completionRate", "missingItems", "totalItems" ]
       },
       "TemplateResponse" : {
         "type" : "object",
@@ -6701,7 +6766,8 @@
               "$ref" : "#/components/schemas/TemplateItemResponse"
             }
           }
-        }
+        },
+        "required" : [ "id", "items", "name" ]
       },
       "TemplateSummaryResponse" : {
         "type" : "object",
@@ -6741,7 +6807,8 @@
             "description" : "Cuándo se tocó por última vez.",
             "example" : "2026-09-02T11:20:00Z"
           }
-        }
+        },
+        "required" : [ "createdAt", "id", "itemCount", "name", "updatedAt" ]
       },
       "UpdateHouseholdRequest" : {
         "type" : "object",
@@ -6952,7 +7019,8 @@
               "$ref" : "#/components/schemas/HouseholdSummary"
             }
           }
-        }
+        },
+        "required" : [ "createdAt", "displayName", "email", "households", "id", "locale", "themePreference" ]
       }
     },
     "securitySchemes" : {

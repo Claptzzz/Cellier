@@ -16,16 +16,20 @@ import java.util.UUID;
 @Schema(name = "MyJoinRequest", description = "Solicitud de ingreso enviada por el usuario autenticado.")
 public record MyJoinRequestResponse(
 
-        @Schema(description = "Identificador de la solicitud.", example = "5a1e93b7-2c04-4d88-91fe-77b6c0a2d431")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Identificador de la solicitud.", example = "5a1e93b7-2c04-4d88-91fe-77b6c0a2d431")
         UUID id,
 
-        @Schema(description = "Hogar al que se pidió entrar.", example = "8c2b7e14-9a3d-4f60-b1c5-0d7e2a6f4b98")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Hogar al que se pidió entrar.", example = "8c2b7e14-9a3d-4f60-b1c5-0d7e2a6f4b98")
         UUID householdId,
 
-        @Schema(description = "Nombre de ese hogar.", example = "Casa Rivas")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Nombre de ese hogar.", example = "Casa Rivas")
         String householdName,
 
-        @Schema(description = "Estado de la solicitud.", example = "PENDING",
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Estado de la solicitud.", example = "PENDING",
                 allowableValues = {"PENDING", "APPROVED", "REJECTED", "CANCELLED"})
         JoinRequestStatus status,
 

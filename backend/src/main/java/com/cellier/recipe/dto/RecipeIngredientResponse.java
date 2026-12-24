@@ -17,24 +17,29 @@ public record RecipeIngredientResponse(
                 example = "2a6d90f3-4c18-4e75-b0a9-83f5c1d70e62")
         UUID id,
 
-        @Schema(description = "Producto del catálogo del hogar.",
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Producto del catálogo del hogar.",
                 example = "7bfdf8ce-50e4-4144-9ec0-21320ce43d14")
         UUID productId,
 
-        @Schema(description = "Nombre del producto.", example = "Huevos")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Nombre del producto.", example = "Huevos")
         String productName,
 
-        @Schema(description = "Unidad canónica del producto. La cantidad va en ella.",
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Unidad canónica del producto. La cantidad va en ella.",
                 example = "UNIT")
         ProductUnit unit,
 
         @Schema(description = "Categoría del producto, si la tiene.", example = "Frescos")
         String category,
 
-        @Schema(description = "Cuánto hace falta.", example = "6")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Cuánto hace falta.", example = "6")
         BigDecimal quantity,
 
-        @Schema(description = """
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = """
                 Si es opcional, no cuenta para decidir si la receta está lista.""",
                 example = "false")
         boolean optional

@@ -16,20 +16,25 @@ import java.util.UUID;
 @Schema(name = "TemplateReportResponse", description = "La plantilla comparada con la despensa.")
 public record TemplateReportResponse(
 
-        @Schema(description = "Plantilla comparada.", example = "3f7c1a90-9d4e-4b22-8f61-2c5a7e0d4b13")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Plantilla comparada.", example = "3f7c1a90-9d4e-4b22-8f61-2c5a7e0d4b13")
         UUID templateId,
 
-        @Schema(description = "Nombre de la plantilla.", example = "Compra semanal")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Nombre de la plantilla.", example = "Compra semanal")
         String templateName,
 
-        @Schema(description = "Instante del cálculo. El reporte vale para ese momento.",
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Instante del cálculo. El reporte vale para ese momento.",
                 example = "2026-08-24T15:00:00Z")
         Instant generatedAt,
 
-        @Schema(description = "El reporte en tres cifras.")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "El reporte en tres cifras.")
         TemplateReportSummary summary,
 
-        @Schema(description = """
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = """
                 Las líneas, con los faltantes primero y agrupadas por categoría dentro de cada \
                 grupo: es el orden en que se recorre un supermercado.""")
         List<TemplateReportItemResponse> items

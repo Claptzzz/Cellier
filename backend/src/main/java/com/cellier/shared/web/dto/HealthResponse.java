@@ -11,10 +11,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @Schema(name = "HealthResponse", description = "Estado de disponibilidad del servicio Cellier.")
 public record HealthResponse(
 
-        @Schema(description = "Estado del servicio.", example = "UP")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Estado del servicio.", example = "UP")
         String status,
 
-        @Schema(description = "Identificador del servicio que responde.", example = "cellier")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Identificador del servicio que responde.", example = "cellier")
         String service
 ) {
 }

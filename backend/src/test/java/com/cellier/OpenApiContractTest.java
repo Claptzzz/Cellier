@@ -24,8 +24,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -91,22 +94,94 @@ class OpenApiContractTest {
     }
 
     /**
+     * Un esquema sin forma no rompe nada a la vista: el CI compara dos huecos iguales y da verde
+     * aunque el campo cambie, y al móvil le llega un {@code unknown}. Pasa al poner en la
+     * respuesta un tipo genérico ({@code implementation = PageResponse.class}), que pierde el
+     * parámetro; se arregla con {@code useReturnTypeSchema = true}.
+     */
+    @Test
+    @DisplayName("toda respuesta describe la forma de lo que devuelve")
+    void respuestasConForma() throws Exception {
+        JsonNode especificacion = especificacion();
+        List<String> huecos = new ArrayList<>();
+        AtomicInteger revisados = new AtomicInteger();
+
+        especificacion.get("paths").properties().forEach(ruta ->
+                ruta.getValue().properties().forEach(operacion ->
+                        operacion.getValue().path("responses").properties().forEach(respuesta -> {
+                            String donde = operacion.getValue().path("operationId").asText()
+                                    + " " + respuesta.getKey();
+                            JsonNode contenido = respuesta.getValue().path("content");
+                            if (contenido.isEmpty() && !respuesta.getKey().equals("204")) {
+                                huecos.add(donde + ": no declara contenido");
+                            }
+                            contenido.properties().forEach(tipo -> {
+                                revisados.incrementAndGet();
+                                buscarHuecos(tipo.getValue().path("schema"), donde, especificacion,
+                                        new HashSet<>(), huecos);
+                            });
+                        })));
+
+        assertThat(revisados.get()).as("si no se revisa ninguna respuesta, esta prueba no prueba nada")
+                .isPositive();
+        assertThat(huecos).as("respuestas cuyo esquema no dice qué forma tiene lo que devuelven").isEmpty();
+    }
+
+    private static void buscarHuecos(JsonNode esquema, String donde, JsonNode especificacion,
+                                     Set<String> visitados, List<String> huecos) {
+        String ref = esquema.path("$ref").asText("");
+        if (!ref.isEmpty()) {
+            String nombre = ref.substring(ref.lastIndexOf('/') + 1);
+            // El mapa de extensiones de ProblemDetail es de Spring y es libre por definición.
+            if (!nombre.equals("ProblemDetail") && visitados.add(nombre)) {
+                buscarHuecos(especificacion.at("/components/schemas/" + nombre),
+                        donde + " → " + nombre, especificacion, visitados, huecos);
+            }
+            return;
+        }
+        for (String combinacion : List.of("allOf", "oneOf", "anyOf")) {
+            if (!esquema.path(combinacion).isEmpty()) {
+                esquema.get(combinacion).forEach(parte ->
+                        buscarHuecos(parte, donde, especificacion, visitados, huecos));
+                return;
+            }
+        }
+        // En OpenAPI 3.1 el tipo puede ser una lista: ["number", "null"].
+        String tipo = esquema.path("type").toString();
+        JsonNode propiedades = esquema.path("properties");
+        if (tipo.contains("array")) {
+            buscarHuecos(esquema.path("items"), donde + "[]", especificacion, visitados, huecos);
+        } else if (!propiedades.isEmpty()) {
+            propiedades.properties().forEach(campo -> buscarHuecos(campo.getValue(),
+                    donde + "." + campo.getKey(), especificacion, visitados, huecos));
+        } else if (esquema.path("additionalProperties").isObject()) {
+            buscarHuecos(esquema.get("additionalProperties"), donde + "{}", especificacion,
+                    visitados, huecos);
+        } else if (tipo.isEmpty() || tipo.contains("object")) {
+            huecos.add(donde + ": " + (esquema.isMissingNode() ? "sin esquema" : esquema));
+        }
+    }
+
+    /**
      * Exporta la especificación en cada build. El CI comprueba después que el archivo versionado
      * es este: si alguien cambia la API y no lo sube, el paso falla.
      */
     @Test
     @DisplayName("exporta la especificación a docs/openapi.json")
     void exportaLaEspecificacion() throws Exception {
-        String cuerpo = mockMvc.perform(get("http://localhost:8080/v3/api-docs"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-
-        ObjectNode especificacion = (ObjectNode) objectMapper.readTree(cuerpo);
+        ObjectNode especificacion = especificacion();
         assertThat(especificacion.path("paths").size()).isPositive();
         ordenar(especificacion);
 
         Files.writeString(ESPECIFICACION,
                 LEGIBLE_JSON.writeValueAsString(especificacion).replace("\r\n", "\n") + "\n");
+    }
+
+    private ObjectNode especificacion() throws Exception {
+        String cuerpo = mockMvc.perform(get("http://localhost:8080/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return (ObjectNode) objectMapper.readTree(cuerpo);
     }
 
     /**
