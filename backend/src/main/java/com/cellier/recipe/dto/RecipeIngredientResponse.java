@@ -13,7 +13,8 @@ import java.util.UUID;
 @Schema(name = "RecipeIngredientResponse", description = "Producto y cantidad de un ingrediente.")
 public record RecipeIngredientResponse(
 
-        @Schema(description = "Identificador de la línea.",
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Identificador de la línea.",
                 example = "2a6d90f3-4c18-4e75-b0a9-83f5c1d70e62")
         UUID id,
 

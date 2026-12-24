@@ -5978,7 +5978,7 @@
             "example" : "2026-09-04T10:02:44Z"
           }
         },
-        "required" : [ "householdId", "householdName", "id", "status" ]
+        "required" : [ "householdId", "householdName", "id", "requestedAt", "status" ]
       },
       "Page" : {
         "type" : "object",
@@ -6044,7 +6044,7 @@
             "example" : "2026-10-04"
           },
           "parLevel" : {
-            "type" : "number",
+            "type" : [ "number", "null" ],
             "description" : "Cantidad que se considera «tener suficiente». La banda de nivel la usa como\ndenominador: sin ella sólo hay una cifra absoluta, no una proporción.\n\n**Viaja explícitamente como `null` cuando no hay objetivo**, a diferencia del\nresto de campos nulos de la API, que se omiten. Es la diferencia entre «no hay\nobjetivo» y «el objetivo es cero»: con la segunda lectura la banda dibujaría\nuna proporción del cero, que es siempre vacío.",
             "example" : 1000.0
           },
@@ -6061,7 +6061,7 @@
             "example" : 3
           }
         },
-        "required" : [ "id", "product", "quantity", "version" ]
+        "required" : [ "id", "parLevel", "product", "quantity", "version" ]
       },
       "PantryProduct" : {
         "type" : "object",
@@ -6338,7 +6338,7 @@
             "example" : false
           }
         },
-        "required" : [ "optional", "productId", "productName", "quantity", "unit" ]
+        "required" : [ "id", "optional", "productId", "productName", "quantity", "unit" ]
       },
       "RecipeResponse" : {
         "type" : "object",
@@ -6404,7 +6404,7 @@
             }
           }
         },
-        "required" : [ "id", "ingredients", "name", "steps" ]
+        "required" : [ "createdAt", "id", "ingredients", "name", "steps", "updatedAt" ]
       },
       "RecipeStepResponse" : {
         "type" : "object",
@@ -6616,7 +6616,7 @@
             "example" : 10
           }
         },
-        "required" : [ "desiredQuantity", "productId", "productName", "unit" ]
+        "required" : [ "desiredQuantity", "id", "productId", "productName", "unit" ]
       },
       "TemplateReportItemResponse" : {
         "type" : "object",
@@ -6767,7 +6767,7 @@
             }
           }
         },
-        "required" : [ "id", "items", "name" ]
+        "required" : [ "createdAt", "id", "items", "name", "updatedAt" ]
       },
       "TemplateSummaryResponse" : {
         "type" : "object",

@@ -1,0 +1,20 @@
+# EXCEPCION DE UNA SOLA VEZ: PantryItem.parLevel pasa a admitir null (2026-12-24).
+#
+# Que cambia: solo la especificacion. El servidor siempre ha enviado parLevel, y siempre ha
+# enviado null cuando no hay objetivo (regla D4). La especificacion decia "numero, opcional" y
+# mentia: el tipo generado para el movil seria number | undefined.
+#
+# Por que se permite: la regla 19 protege a clientes ya instalados y hoy no hay ninguno. El
+# movil no existe, y la web se despliega dentro del mismo JAR que el backend. Con la primera app
+# instalada, este mismo cambio ya no se podria hacer.
+#
+# Por que es de una sola vez: el nombre de este archivo es el sha256 del docs/openapi.json del
+# que parte el cambio, y comparar-contrato.sh solo lo aplica contra esa base. Al entrar en main
+# la base es otra y deja de aplicarse. No se reutiliza ni se copia a otro hash.
+#
+# Son un campo y cinco operaciones, las que devuelven PantryItem.
+GET /api/v1/households/{householdId}/pantry/items the response property `items/parLevel` became nullable for the status `200`
+POST /api/v1/households/{householdId}/pantry/items the response property `parLevel` became nullable for the status `201`
+PATCH /api/v1/households/{householdId}/pantry/items/{itemId} the response property `parLevel` became nullable for the status `200`
+POST /api/v1/households/{householdId}/pantry/items/{itemId}:consume the response property `parLevel` became nullable for the status `200`
+POST /api/v1/households/{householdId}/pantry/items/{itemId}:restock the response property `parLevel` became nullable for the status `200`

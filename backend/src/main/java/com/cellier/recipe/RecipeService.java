@@ -113,7 +113,8 @@ public class RecipeService {
                 request.servings(), request.prepMinutes(), actor);
         recipe.replaceIngredients(resolveIngredients(household, recipe, request.ingredients()));
         recipe.replaceSteps(normalizeSteps(request.steps()));
-        recipes.save(recipe);
+        // Volcar antes de responder: Hibernate rellena ahí los ids y las fechas, y un nulo se omite.
+        recipes.saveAndFlush(recipe);
 
         return toResponse(recipe, recipe.getIngredients());
     }
@@ -132,6 +133,7 @@ public class RecipeService {
                 request.servings(), request.prepMinutes());
         recipe.replaceIngredients(resolveIngredients(recipe.getHousehold(), recipe, request.ingredients()));
         recipe.replaceSteps(normalizeSteps(request.steps()));
+        recipes.flush();
 
         return toResponse(recipe, recipe.getIngredients());
     }

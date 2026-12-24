@@ -10,7 +10,8 @@ import java.util.UUID;
 @Schema(name = "TemplateItemResponse", description = "Producto y cantidad deseada.")
 public record TemplateItemResponse(
 
-        @Schema(description = "Identificador de la línea.",
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                description = "Identificador de la línea.",
                 example = "9c2f5b41-7a03-4e18-bd66-1f8c0a3e5d27")
         UUID id,
 
