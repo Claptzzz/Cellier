@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1
 #
-# Imagen de Cellier para Railway. Una sola imagen sirve la API y la SPA: el perfil
-# `frontend` del pom construye Angular y deja el resultado en target/classes/static,
-# dentro del propio JAR.
+# Imagen de Cellier para Azure Container Apps. Una sola imagen sirve la API y la SPA: el
+# perfil `frontend` del pom construye Angular y deja el resultado en
+# target/classes/static, dentro del propio JAR.
 #
-# Construir en local igual que lo hara Railway:
+# La construye y sube a ghcr.io el workflow "Deploy Azure". Para construirla en local:
 #   docker build --build-arg GOOGLE_CLIENT_ID=<el real> -t cellier .
 #
 # Java 25 en las dos etapas: es el <java.version> real de backend/pom.xml.

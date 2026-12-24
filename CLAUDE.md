@@ -5,9 +5,11 @@ arquitectura de sistemas.
 
 - **Web (fase 1, cerrada y desplegada):** Angular 22 + Spring Boot 4.1 + PostgreSQL 16,
   empaquetados en un único JAR. API REST documentada con OpenAPI.
-- **Fase 2, en curso:** app móvil en `/mobile` (Expo, React Native, TypeScript) y migración
-  del backend a Azure. `/backend` y `/frontend` siguen igual; la web se mantiene dentro del
-  JAR. Las decisiones de base de la fase están en
+- **Fase 2, en curso:** app móvil en `/mobile` (Expo, React Native, TypeScript). El backend
+  ya está migrado a Azure (Container Apps + PostgreSQL Flexible Server): CI en verde en
+  `main` sube la imagen y el despliegue es manual, con `infra/desplegar.sh`. `/backend` y
+  `/frontend` siguen igual; la web se mantiene dentro del JAR. Las
+  decisiones de base de la fase están en
   [ADR 020](docs/adr/020-decisiones-de-la-fase-2.md).
 
 Hay mucho decidido. Lee este archivo entero antes de proponer nada, y si vas a decidir algo
@@ -138,8 +140,8 @@ en la raíz de la app, en la banda de nivel y en el estado de la lista.
 | [docs/frontend-verificacion.md](docs/frontend-verificacion.md) | Qué afirma cada script del arnés y qué deudas quedan |
 | [docs/adr/](docs/adr/) | ADR 009–020, decisiones formales escritas |
 | [docs/adr/020](docs/adr/020-decisiones-de-la-fase-2.md) | Decisiones de base de la fase 2: Android primero, builds locales sin EAS, Expo Router, TanStack Query, tipos desde OpenAPI, sin NativeWind, Phosphor, alcance del móvil, Azure |
-| [infra/README.md](infra/README.md) | Bicep de Azure: qué crea y por qué cabe en el gratuito, la regla de firewall, los logs, las extensiones permitidas de Postgres y la migración desde Railway |
-| [mobile/README.md](mobile/README.md) | Skills del móvil, cómo instalarlas y lo que queda pendiente de M0 |
+| [infra/README.md](infra/README.md) | Bicep de Azure: qué crea y por qué cabe en el gratuito, la regla de firewall, los logs, las extensiones permitidas de Postgres, el despliegue manual, la revisión única y el arranque en frío |
+| [mobile/README.md](mobile/README.md) | Skills del móvil, cómo instalarlas, lo que queda pendiente de M0 y el requisito de M1 de despertar el servidor |
 
 Detalle para agentes, enlazado desde aquí para no cargarlo entero en cada sesión:
 

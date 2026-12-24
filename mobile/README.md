@@ -21,6 +21,21 @@ Android. Si se contradicen, manda el documento.
   `@expo/ui`. Si falta cualquiera, `@gorhom/bottom-sheet`. Se anota aquí qué se encontró,
   con la ruta del `.d.ts`.
 
+## Requisito de M1: despertar el servidor al abrir la app
+
+El backend escala a cero y su arranque en frío tarda 24-28 s
+([cifras](../infra/README.md#arranque-en-frío)). Para que esa espera ocurra mientras la
+persona está en el login:
+
+- **Lo primero que hace la app al abrirse es un ping a `/actuator/health`.** Es público, así
+  que no necesita sesión, y no bloquea la pantalla de login.
+- **Si el servidor tarda, la app muestra un estado de "despertando el servidor"**, distinto
+  de un error: todavía no se sabe si algo ha fallado.
+
+La petición se queda en espera mientras la réplica arranca, así que su tiempo límite tiene que
+ser mayor que el arranque en frío. A partir de cuántos segundos se muestra el estado se decide
+en M1.
+
 ## Instalarlas después de clonar
 
 Solo `cellier-mobile-design` viene con el repositorio. Lo demás **no se instala solo al

@@ -6,8 +6,8 @@
 
 ## Contexto
 
-La web (incrementos 0 a 13) está cerrada y desplegada en Railway. La fase 2 añade una app
-móvil en `/mobile` (Expo, React Native, TypeScript) y mueve el backend a Azure. El backend y la
+La web (incrementos 0 a 13) está cerrada; al tomar esta decisión corría en Railway.
+La fase 2 añade una app móvil en `/mobile` (Expo, React Native, TypeScript) y mueve el backend a Azure. El backend y la
 web siguen siendo el mismo JAR.
 
 La app móvil cambia dos supuestos de la fase 1. El primero: **hay clientes que no se
@@ -78,7 +78,10 @@ la decisión tiene que quedar escrita.
    ni es irreversible, pero se hace pocas veces y no cumple ninguna de las tres de la
    pregunta 2.
 9. **Backend en Azure Container Apps, con Azure Database for PostgreSQL Flexible Server.**
-   La misma imagen de contenedor que hoy va a Railway.
+   Una sola imagen de contenedor con la API y la web. La migración está hecha (diciembre de
+   2026): CI en verde en `main` sube la imagen a `ghcr.io` y el despliegue es manual, con
+   `infra/desplegar.sh`. Hay una sola revisión, que cada despliegue reemplaza. El detalle
+   está en [infra/README.md](../../infra/README.md).
 
 ## Consecuencias
 
@@ -105,5 +108,4 @@ la decisión tiene que quedar escrita.
    incremento más. La app no puede quedarse sin una función de la columna de la izquierda:
    sin cerrar sesión, por ejemplo, un teléfono compartido o perdido deja el hogar abierto.
 8. **Toda operación contra la suscripción de Azure va por la regla 21**: la infraestructura
-   se escribe como código y el usuario confirma cada comando antes de ejecutarlo. Hasta la
-   migración, Railway sigue siendo el destino descrito en el README.
+   se escribe como código y el usuario confirma cada comando antes de ejecutarlo.
