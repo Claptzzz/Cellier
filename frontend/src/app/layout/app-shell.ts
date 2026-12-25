@@ -106,10 +106,16 @@ const EXTRA_SECTIONS: Record<string, string> = {
           data-print="hide"
           class="sticky top-0 z-40 flex h-[var(--header-h)] flex-none items-center gap-2
                  border-b border-border bg-surface/95 px-3 backdrop-blur
-                 supports-[backdrop-filter]:bg-surface/80 lg:px-6">
+                 supports-[backdrop-filter]:bg-surface/80 lg:px-6
+                 max-[256px]:relative max-[256px]:h-auto max-[256px]:flex-wrap
+                 max-[256px]:justify-end max-[256px]:py-1.5">
 
-          <!-- El selector de hogar sólo aparece en el header cuando no hay sidebar -->
-          <div class="min-w-0 flex-1 overflow-hidden lg:hidden">
+          <!-- El selector de hogar sólo aparece en el header cuando no hay sidebar.
+               Al 200% de zoom ocupa su propia línea: junto a los botones sólo cabía la
+               inicial. La cabecera deja entonces de estar pegada, porque con dos líneas
+               taparía demasiada pantalla. -->
+          <div class="min-w-0 flex-1 overflow-hidden lg:hidden
+                      max-[256px]:flex-none max-[256px]:basis-full">
             <app-household-switcher
               [households]="households()"
               [activeId]="activeHouseholdId()"
@@ -155,7 +161,7 @@ const EXTRA_SECTIONS: Record<string, string> = {
         aria-label="Secciones">
         <ul class="mx-auto flex max-w-lg">
           @for (item of destinations; track item.segment) {
-            <li class="min-w-0 flex-1">
+            <li class="min-w-0 flex-1 max-[256px]:flex-auto">
               <a
                 [routerLink]="linkTo(item.segment)"
                 routerLinkActive="is-active-tab"
@@ -170,7 +176,8 @@ const EXTRA_SECTIONS: Record<string, string> = {
                     </span>
                   }
                 </span>
-                <span class="w-full truncate px-0.5 text-center text-[11px] leading-none">
+                <span class="w-full px-0.5 text-center text-[11px] leading-none
+                             min-[256px]:truncate max-[256px]:w-auto">
                   {{ item.label }}
                 </span>
               </a>

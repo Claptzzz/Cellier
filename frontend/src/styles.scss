@@ -221,6 +221,19 @@ table, .tabular, output, [data-numeric] {
 }
 
 // ---------------------------------------------------------------------------
+//  Zoom al 200%
+// ---------------------------------------------------------------------------
+//  375px al 200% son 188px de CSS. Con tan poco ancho, cortar un texto con puntos
+//  suspensivos deja una o dos letras: por debajo de 256px se parte en líneas.
+// ---------------------------------------------------------------------------
+@media (width < 256px) {
+  .truncate {
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+}
+
+// ---------------------------------------------------------------------------
 //  Movimiento reducido
 // ---------------------------------------------------------------------------
 //  Global y sin excepciones. Cualquier componente que anime hereda esto.

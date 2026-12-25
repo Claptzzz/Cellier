@@ -56,7 +56,7 @@ const ACTIONS: Record<NameIntent, string> = {
           </p>
         }
 
-        <div class="flex justify-end gap-2 pt-1">
+        <div class="flex flex-wrap justify-end gap-2 pt-1">
           <ui-button variant="secondary" (pressed)="closed.emit()">Cancelar</ui-button>
           <ui-button type="submit" [loading]="saving()">{{ action() }}</ui-button>
         </div>

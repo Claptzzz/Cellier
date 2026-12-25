@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
@@ -7,6 +7,12 @@ import { ToastService } from '../../core/toast/toast.service';
 import { Icon } from '../../shared/ui/icon';
 import { environment } from '../../../environments/environment';
 import { loadGoogleIdentity, type GoogleCredentialResponse } from './google-identity';
+
+/**
+ * Por debajo de este ancho no cabe «Continuar con Google» entero: Google lo pinta a 193px
+ * como poco, por mucho que se le pida menos. El resto es margen para otra tipografía.
+ */
+const ANCHO_BOTON_COMPLETO = 200;
 
 @Component({
   selector: 'app-login-page',
@@ -75,6 +81,7 @@ export class LoginPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   private readonly theme = inject(ThemeService);
+  private readonly destroyRef = inject(DestroyRef);
 
   private readonly googleButton = viewChild.required<ElementRef<HTMLElement>>('googleButton');
 
@@ -102,18 +109,39 @@ export class LoginPage implements OnInit {
       // GIS pide el ancho en píxeles, no acepta 100%. Se mide el contenedor real
       // para que el botón no se desborde del padding de la tarjeta en 375px.
       const host = this.googleButton().nativeElement;
-      const width = Math.min(400, Math.max(200, Math.floor(host.clientWidth || 280)));
+      let anchoPintado = 0;
+      let compactoPintado = false;
 
-      google.accounts.id.renderButton(host, {
-        type: 'standard',
-        theme: this.theme.isDark() ? 'filled_black' : 'outline',
-        size: 'large',
-        text: 'continue_with',
-        shape: 'rectangular',
-        logo_alignment: 'left',
-        locale: 'es',
-        width,
-      });
+      const pintar = () => {
+        const ancho = Math.floor(host.clientWidth || 280);
+        const compacto = ancho < ANCHO_BOTON_COMPLETO;
+        // Repintar recarga el iframe de Google: sólo si cambia el tipo o ya no cabe.
+        const sirve = compacto === compactoPintado && (compacto || ancho >= anchoPintado);
+        if (anchoPintado > 0 && sirve) return;
+        anchoPintado = ancho;
+        compactoPintado = compacto;
+        host.replaceChildren();
+        google.accounts.id.renderButton(host, {
+          theme: this.theme.isDark() ? 'filled_black' : 'outline',
+          size: 'large',
+          locale: 'es',
+          // `width` es un ancho MÍNIMO: con texto, el botón nunca encoge por debajo de su
+          // etiqueta. Al 200% de zoom sólo cabe el icono, que Google ya nombra «Acceder con
+          // Google»: ponerle otra etiqueta alrededor haría que se anunciara dos veces.
+          ...(compacto
+            ? { type: 'icon', shape: 'square', text: 'signin_with' }
+            : {
+                type: 'standard', shape: 'rectangular', text: 'continue_with',
+                logo_alignment: 'left', width: Math.min(400, ancho),
+              }),
+        });
+      };
+      pintar();
+
+      // El zoom se cambia con la página ya abierta.
+      const observador = new ResizeObserver(pintar);
+      observador.observe(host);
+      this.destroyRef.onDestroy(() => observador.disconnect());
 
       this.status.set('ready');
     } catch {

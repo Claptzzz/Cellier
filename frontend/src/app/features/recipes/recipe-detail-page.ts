@@ -108,7 +108,7 @@ interface NavigatorWithWakeLock {
             <ul class="flex list-none flex-col gap-2 p-0">
               @for (item of store.availability()!.items; track item.productId) {
                 <li class="flex items-center justify-between gap-3 rounded-md border
-                           border-border bg-surface-raised p-3">
+                           border-border bg-surface-raised p-3 max-[256px]:flex-wrap">
                   <div class="flex min-w-0 items-center gap-2.5">
                     <ui-icon [name]="item.sufficient ? 'check-circle' : 'warning'" [size]="18"
                       class="flex-none" [class.text-ok]="item.sufficient" [class.text-warn]="!item.sufficient" />
@@ -134,7 +134,7 @@ interface NavigatorWithWakeLock {
 
           @if (store.recipe()!.steps.length > 0) {
             <section class="flex flex-col gap-2">
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between max-[256px]:flex-wrap max-[256px]:gap-2">
                 <h2 class="text-[13px] font-medium text-text-muted">Pasos</h2>
                 <ui-button icon="fork-knife" (pressed)="startCooking()">Modo cocina</ui-button>
               </div>
@@ -172,7 +172,7 @@ interface NavigatorWithWakeLock {
               </li>
             }
           </ul>
-          <div class="flex justify-end gap-2">
+          <div class="flex flex-wrap justify-end gap-2">
             <ui-button variant="secondary" (pressed)="confirmingDecrement.set(false)">Cancelar</ui-button>
             <ui-button (pressed)="decrement()">Descontar</ui-button>
           </div>
@@ -191,8 +191,9 @@ interface NavigatorWithWakeLock {
         <!-- ============ MODO COCINA ============
              Texto grande, alto contraste, avance por toque. Botones explícitos además del
              toque: un control que sólo funciona al azar sobre la pantalla no es accesible
-             por teclado ni descubrible para quien no lo prueba. -->
-        <div class="fixed inset-0 z-40 flex flex-col bg-surface" role="dialog" aria-modal="true"
+             por teclado ni descubrible para quien no lo prueba.
+             z-50: con z-40, el de la navegación inferior, ésta tapaba esos botones. -->
+        <div class="fixed inset-0 z-50 flex flex-col bg-surface" role="dialog" aria-modal="true"
           [attr.aria-label]="'Modo cocina: ' + store.recipe()!.name">
           <div class="flex items-center justify-between border-b border-border px-4
                       pb-3 pt-[max(12px,env(safe-area-inset-top))]">
@@ -210,7 +211,7 @@ interface NavigatorWithWakeLock {
             </p>
           </button>
 
-          <div class="flex gap-2 border-t border-border p-4 pb-[max(16px,env(safe-area-inset-bottom))]">
+          <div class="flex gap-2 border-t border-border p-4 max-[256px]:flex-col-reverse pb-[max(16px,env(safe-area-inset-bottom))]">
             <ui-button variant="secondary" [block]="true" [disabled]="currentStep() === 0" (pressed)="previousStep()">
               Anterior
             </ui-button>

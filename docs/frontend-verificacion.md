@@ -13,7 +13,7 @@ coló sin él, y varios cazaron bugs en código que ya había pasado revisión.
 |---|---|---|
 | `npx ng test --no-watch` | Lógica de servicios y guards | Siempre |
 | `scripts/verify-reachability.mjs` | Que toda pantalla tenga camino de navegación | **Siempre** |
-| `scripts/shots.mjs` | Matriz de capturas: 375 y 1440, claro y oscuro, sin desbordes. A 188 (200 % de zoom), solo la despensa y `/dev/ui` | Cualquier cambio visual |
+| `scripts/shots.mjs` | Matriz de capturas: 375, 1440 y 188 (375 al 200 % de zoom), claro y oscuro, sin nada fuera de la pantalla. Que la navegación no tape los botones del modo cocina | Cualquier cambio visual |
 | `scripts/verify-routing.mjs` | Redirecciones, guards y el 404 indistinguible | Rutas o guards |
 | `scripts/verify-startup.mjs` | Que ningún fallo de arranque deje la pantalla en blanco | Arranque de sesión |
 | `scripts/verify-member-menu.mjs` | Geometría del panel anclado en la última fila con scroll | `ui-menu` o listas con acciones |
@@ -59,26 +59,33 @@ tiempo. Quitarlas debería dejarlo en dos o tres minutos.
 Mientras tanto lleva una línea de progreso a stderr. No lo arregla: sólo evita que se mate
 creyendo que está colgado, que es lo que pasó la primera vez.
 
-## Deuda: pantallas que desbordan al 200 % de zoom
+## Resuelto: pantallas que desbordaban al 200 % de zoom
 
-`shots.mjs` solo medía el zoom en `/dev/ui`, y la despensa desbordaba 103 px sin que nadie lo
-viera. Ya la mide a 188 px. Al pasar las 66 escenas por ese ancho salieron otras, sin arreglar:
+375 px al 200 % son 188 px de CSS. `shots.mjs` solo medía ese ancho en `/dev/ui`, y al pasar por
+él todas las escenas salieron estas. Ninguna queda pendiente:
 
-| Pantalla | Desborde a 188 px | Qué se sale |
-|---|---|---|
-| Administrar hogar | 95 | «Aceptar» de cada solicitud; el menú de cada miembro |
-| Ajustes | 66 | «Salir del hogar» |
-| Editor de receta | 39 | «Quitar» de cada paso; «Cancelar» por la izquierda |
-| Login | 6 | el botón de Google, que es un iframe suyo |
-| Cabecera de la app, en todas | 0 | el nombre del hogar: solo cabe su inicial |
-| Nueva plantilla, modo cocina | 0 | «Cancelar» y «Siguiente» quedan cortados |
-
-Las filas con 0 son las que engañan: lo que se corta, lo que se sale por la izquierda o lo que
-queda dentro de un diálogo no ensancha la página, así que `scrollWidth` no lo ve. Al
-arreglarlas, añadir `ZOOM_200` a sus escenas en `shots.mjs`.
+| Pantalla | Desbordaba | Qué se salía | Cómo quedó |
+|---|---|---|---|
+| Despensa | 103 | el stepper y los paneles | el número arriba y los botones debajo |
+| Administrar hogar | 95 | «Aceptar» de cada solicitud; el menú de cada miembro | acciones en su propia línea; nombre debajo del retrato |
+| Ajustes | 66 | «Salir del hogar» | acciones debajo del nombre del hogar; el tema, en columna |
+| Editor de receta | 39 | «Quitar» de cada paso; «Cancelar» por la izquierda | asa, número y papelera arriba, texto a todo el ancho; la barra de guardar va al final |
+| Login | 6 | el botón de Google | solo el icono cuando el completo no cabe |
+| Cabecera de la app, en todas | 0 | el nombre del hogar: solo cabía su inicial | el hogar ocupa su propia línea, y la cabecera deja de estar pegada |
+| Nueva plantilla, modo cocina | 0 | «Cancelar» y «Siguiente», cortados | los botones se apilan |
 
 El corte está en **256 px**, el ancho en el que el stepper deja de caber en una fila. Por debajo
-se **reorganiza**: el número arriba y los botones debajo, etiquetas y botones en dos líneas.
+se **reorganiza** y ningún texto acaba en puntos suspensivos. Las filas de botones envuelven a
+cualquier ancho: entre 256 y 375 px, un teléfono al 125 %, también se cortaban. La fila de
+miembro cambia antes, a 340 px, porque «Administra» dejaba el nombre sin sitio.
+
+**`scrollWidth` no basta.** Lo que se sale por la izquierda o queda dentro de un diálogo no
+ensancha la página: esas eran las filas con 0. `medirDesborde`, en `shots.mjs`, mira también
+cada elemento, y a este ancho cuenta como salido el texto con puntos suspensivos.
+
+**El botón de Google.** Su `width` es un ancho mínimo; con texto no baja de 193 px, así que por
+debajo de 200 se pide el de tipo icono. Google ya lo nombra «Acceder con Google», su texto
+oficial. No se le pone otra etiqueta alrededor: el lector de pantalla lo anunciaría dos veces.
 
 ## Idea: que el recorrido detecte controles sin efecto
 
@@ -334,6 +341,10 @@ componente que ya falló en la lista de plantillas.
 `overflowPx` a los resultados: `frontend/scripts/shots.mjs`, líneas 142 (`login`,
 `shell-pantry`, `dev-ui`), 162 (`zoom200`), 382 (`onboarding-*`), 478 (`home`,
 `account-menu`) y 515 (`manage-*`). Suman las mismas 66.
+
+Desde el 2026-12-25 `zoom200` ya no existe: su caso es `dev-ui-188`, y todas estas escenas se
+capturan también a 188 px. Afirman además que nada se sale por la izquierda ni dentro de un
+diálogo.
 
 **2. Unificar el botón de lista de `shared/ui`.** El mismo bloque de CSS está copiado en
 `add-item-panel` (`.sugerencia`), `restock-run-panel` (`.opcion`) y `template-editor-page`

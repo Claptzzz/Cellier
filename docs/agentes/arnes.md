@@ -7,7 +7,7 @@ sus mediciones y sus deudas, está en [frontend-verificacion.md](../frontend-ver
 
 | Script | Qué hace |
 |---|---|
-| `shots.mjs` | Capturas en 375/1440 × claro/oscuro, con zoom 200% y filtro de deuteranopía. Comprueba desbordes, áreas táctiles contra `--touch-min`, errores de consola, geometría de paneles anclados, la hoja de impresión, y la FRESCURA del bundle servido contra el árbol de fuentes. Sale con código distinto de cero si algo falla |
+| `shots.mjs` | Capturas en 188/375/1440 × claro/oscuro (188 es 375 al 200% de zoom) y filtro de deuteranopía. Comprueba desbordes, áreas táctiles contra `--touch-min`, errores de consola, geometría de paneles anclados, la hoja de impresión, y la FRESCURA del bundle servido contra el árbol de fuentes. Sale con código distinto de cero si algo falla |
 | `verify-routing.mjs` | 14 casos de enrutado |
 | `verify-startup.mjs` | 5 casos de fallo de arranque |
 | `verify-member-menu.mjs` | 4 casos de geometría del menú de miembros |

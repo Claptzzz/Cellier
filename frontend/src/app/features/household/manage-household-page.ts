@@ -52,7 +52,7 @@ type Confirmacion =
           <ui-card>
             <div class="flex flex-col gap-4" aria-busy="true">
               @for (fila of [1, 2]; track fila) {
-                <div class="flex items-center gap-3">
+                <div class="flex items-center gap-3 max-[256px]:flex-wrap">
                   <ui-skeleton width="40px" height="40px" radius="999px" label="Cargando solicitudes" />
                   <div class="flex flex-1 flex-col gap-1.5">
                     <ui-skeleton width="45%" height="15px" label="" />
@@ -81,7 +81,7 @@ type Confirmacion =
                     [displayName]="request.displayName"
                     [avatarUrl]="request.avatarUrl" />
 
-                  <div class="min-w-0 flex-1">
+                  <div class="min-w-0 flex-1 max-[256px]:basis-full">
                     <p class="truncate text-[15px] font-medium text-text">{{ request.displayName }}</p>
                     <p class="truncate text-[13px] text-text-muted">{{ request.email }}</p>
                     <p class="text-[13px] text-text-muted">
@@ -89,7 +89,7 @@ type Confirmacion =
                     </p>
                   </div>
 
-                  <div class="flex flex-none gap-2">
+                  <div class="flex max-w-full flex-none flex-wrap gap-2">
                     <ui-button
                       variant="secondary"
                       icon="prohibit"
@@ -212,7 +212,7 @@ type Confirmacion =
       (closed)="confirming.set(null)">
       <p class="text-[15px] leading-relaxed text-text">{{ confirmBody() }}</p>
 
-      <div slot="footer" class="flex gap-2">
+      <div slot="footer" class="flex flex-wrap justify-end gap-2">
         <ui-button variant="secondary" (pressed)="confirming.set(null)">Cancelar</ui-button>
         <ui-button variant="danger" (pressed)="confirm()">{{ confirmAction() }}</ui-button>
       </div>
