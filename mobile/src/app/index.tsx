@@ -1,1 +1,1 @@
-export { Account as default } from '@/screens/account';
+export { Entry as default } from '@/screens/entry';

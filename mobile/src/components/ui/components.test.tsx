@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { performAndroidHapticsAsync } from 'expo-haptics';
 import Storage from 'expo-sqlite/kv-store';
 import type { ReactElement } from 'react';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 
 import { colores } from '@/theme/colors';
 import { ThemeProvider } from '@/theme/theme';
@@ -13,7 +13,7 @@ import { IconButton } from './icon-button';
 import { Input } from './input';
 import { LevelBand } from './level-band';
 import { type QuantityChange, QuantityStepper } from './quantity-stepper';
-import { ToastCard } from './toast';
+import { showToast, ToastCard } from './toast';
 
 const pintar = (ui: ReactElement) => render(<ThemeProvider>{ui}</ThemeProvider>);
 const estilo = (nodo: { props: { style?: unknown } }) =>
@@ -202,5 +202,13 @@ describe('Toast', () => {
     await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Deshacer' })));
     expect(deshacer).toHaveBeenCalledTimes(1);
     expect(cerrar).toHaveBeenCalledTimes(1);
+  });
+
+  test('se anuncia: la librería no lo hace', () => {
+    const anunciar = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    showToast('danger', { title: 'No se pudo compartir', detail: 'Copia el código a mano.' });
+    expect(anunciar).toHaveBeenLastCalledWith('No se pudo compartir. Copia el código a mano.');
+    showToast('ok', { title: 'Producto quitado' });
+    expect(anunciar).toHaveBeenLastCalledWith('Producto quitado');
   });
 });

@@ -16,6 +16,8 @@ type ButtonProps = {
   icon?: IconName;
   disabled?: boolean;
   loading?: boolean;
+  /** Lleva fuera de la app: TalkBack lo anuncia como enlace. */
+  link?: boolean;
   /** Ocupa todo el ancho. */
   block?: boolean;
 };
@@ -28,6 +30,7 @@ export function Button({
   disabled = false,
   loading = false,
   block = false,
+  link = false,
 }: ButtonProps) {
   const { colores } = useTheme();
   const inerte = disabled || loading;
@@ -43,7 +46,7 @@ export function Button({
 
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={link ? 'link' : 'button'}
       accessibilityLabel={label}
       accessibilityState={{ disabled: inerte, busy: loading }}
       disabled={inerte}

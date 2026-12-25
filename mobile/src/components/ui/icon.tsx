@@ -4,12 +4,14 @@ import { useTheme } from '@/theme/theme';
 import type { TonoTexto } from '@/theme/tokens';
 
 import {
+  ArrowSquareOutIcon,
   ArrowsClockwiseIcon,
   CheckIcon,
   InfoIcon,
   MinusIcon,
   PackageIcon,
   PlusIcon,
+  ShareNetworkIcon,
   TrashIcon,
   TrayIcon,
   WarningIcon,
@@ -19,12 +21,14 @@ import {
 } from './phosphor';
 
 const ICONOS = {
+  'arrow-square-out': ArrowSquareOutIcon,
   'arrows-clockwise': ArrowsClockwiseIcon,
   check: CheckIcon,
   info: InfoIcon,
   minus: MinusIcon,
   package: PackageIcon,
   plus: PlusIcon,
+  'share-network': ShareNetworkIcon,
   trash: TrashIcon,
   tray: TrayIcon,
   warning: WarningIcon,

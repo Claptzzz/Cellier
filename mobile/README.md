@@ -160,6 +160,8 @@ Android, porque es el `aud` que comprueba el backend. No es un secreto.
   recalcula sus contrastes. Los demás tokens están en `tokens.ts`. Los componentes toman el color de `useTheme()`, nunca un hex.
 - `src/components/ui/` tiene los componentes base. Un icono nuevo se añade en `phosphor.js`,
   `phosphor.d.ts` e `icon.tsx`.
+- **`showToast` avisa a TalkBack** con `announceForAccessibility`. `sonner-native` no anuncia nada, y
+  una región viva dentro del aviso tampoco se oyó en el teléfono.
 - **`/dev/ui`** los enseña todos y deja elegir el tema. En desarrollo se abre con
   `adb shell am start -a android.intent.action.VIEW -d cellier://dev/ui`, con la app ya abierta; no
   se incluye en el bundle de producción.
@@ -252,6 +254,23 @@ arranca su Postgres (`cellier.efimera=on`), no por el nombre ni el puerto.
 `adb shell input tap` y `input swipe` **se saltan TalkBack**: pulsan directamente, así que la prueba
 parece pasar sin probarlo. Hay que tocar con el dedo o crear una pantalla táctil virtual con
 `adb shell uinput`. `uiautomator dump` tampoco sirve: desconecta TalkBack mientras se ejecuta.
+
+## Los hogares
+
+`src/household/` tiene los datos y `src/screens/` las pantallas. Las rutas son como las de la web:
+`/h/[householdId]/…`.
+
+- **`GET /me` es lo único que dice a qué hogares perteneces.** Una solicitud `APPROVED` no lo prueba:
+  sobrevive a una expulsión.
+- **`/` decide a dónde vas** (`entry.tsx`). Si falla la carga de los hogares o de las solicitudes, lo
+  dice: nunca enseña «no tienes un hogar» sin saberlo.
+- **`HouseholdGate` envuelve todo `/h/[householdId]/…`.** Si el hogar no está en tu lista, avisa y
+  te lleva a otro.
+- **Un 403 o un 404 de `/households/{id}/…` vuelve a pedir `/me`** (`access.ts`, conectado en
+  `api`), y con esa respuesta decide `HouseholdGate`. No expulsa directamente porque un 404 también
+  puede ser un producto borrado, y un 403, un cambio de rol: ahí sigues siendo miembro. Las pantallas
+  nuevas no tienen que hacer nada.
+- **El último hogar se guarda por usuario** (`last.ts`), y solo se usa si sigue en la lista.
 
 ## Instalarlas después de clonar
 

@@ -66,15 +66,18 @@ la decisión tiene que quedar escrita.
    | Crear un hogar | Cambiar el rol de un miembro |
    | Unirse a un hogar por código | Expulsar a un miembro |
    | Sala de espera de una solicitud propia | Regenerar el código de ingreso |
-   | Cambiar de hogar | Borrar el hogar |
-   | Cambiar el tema | Dar de baja la cuenta |
-   | | Exportar los datos |
+   | Ver y compartir el código de ingreso | Borrar el hogar |
+   | Cambiar de hogar | Dar de baja la cuenta |
+   | Cambiar el tema | Exportar los datos |
 
    Cómo sale cada fila: crear un hogar y unirse a uno se hacen pocas veces, pero sin ellos la
-   app no se puede usar. El tema es una preferencia de la propia app. Aprobar, rechazar,
-   cambiar roles y expulsar deciden el acceso de otra persona. Regenerar el código deja sin
-   valor el que otros ya compartieron, y borrar el hogar y dar de baja la cuenta son
-   irreversibles: todos van a la web por la pregunta 1. Exportar los datos no afecta a nadie
+   app no se puede usar. El tema es una preferencia de la propia app. El código lo ve en la app
+   todo el que la API deja verlo, que hoy es cualquier miembro, y puede compartirlo: conocerlo no
+   da acceso, porque un administrador tiene que aceptar la solicitud. Se comparte como texto y no
+   como un enlace que abra la app (decidido en M2). Aprobar, rechazar, cambiar roles y expulsar
+   deciden el acceso de otra persona. Regenerar el código invalida el anterior para todos, y
+   borrar el hogar y dar de baja la cuenta son irreversibles: todos van a la web por la
+   pregunta 1. Exportar los datos no afecta a nadie
    ni es irreversible, pero se hace pocas veces y no cumple ninguna de las tres de la
    pregunta 2.
 9. **Backend en Azure Container Apps, con Azure Database for PostgreSQL Flexible Server.**
