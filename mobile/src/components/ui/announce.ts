@@ -8,7 +8,7 @@ const TRAS_EL_ECO_MS = 700;
  * Dice un mensaje en voz alta cuando aparece o cambia. Una región viva que se monta ya con su texto
  * no siempre se lee: en el teléfono se callaron el error de un campo y los avisos.
  */
-export function useAnunciar(mensaje: string | null | undefined): void {
+export function useAnunciar(mensaje: string | false | null | undefined): void {
   useEffect(() => {
     if (!mensaje) return;
     const espera = setTimeout(

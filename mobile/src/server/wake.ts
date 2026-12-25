@@ -64,6 +64,14 @@ export function despertarServidor(): Promise<void> {
   return enCurso;
 }
 
+/**
+ * La API acaba de contestar, así que ya no es verdad que no responda. Sin esto, el aviso se queda
+ * puesto hasta «Reintentar» aunque una pantalla que sondea ya esté recibiendo datos.
+ */
+export function servidorRespondio(status: number): void {
+  if (status < 500 && estado === 'sin-respuesta') cambiar('listo');
+}
+
 /** El resultado ya está en el estado: quien solo quiere despertarlo no tiene que tratar el fallo. */
 export function intentarDespertar(): void {
   despertarServidor().catch(() => {});

@@ -1,10 +1,10 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import Storage from 'expo-sqlite/kv-store';
 import * as Clipboard from 'expo-clipboard';
 import { router, Stack } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
-import { Linking, Platform, Share } from 'react-native';
+import { AccessibilityInfo, Linking, Platform, Share } from 'react-native';
 
 import type { components } from '@/api/schema';
 import { showToast } from '@/components/ui/toast';
@@ -23,7 +23,7 @@ import { JoinHousehold } from './join-household';
 type Esquemas = components['schemas'];
 type Hogar = Esquemas['HouseholdSummary'];
 type Respuesta = { status: number; body: unknown };
-type Ruta = Respuesta | 'sin red' | ((cuerpo: unknown) => Respuesta | 'sin red');
+type Ruta = Respuesta | 'sin red' | ((cuerpo: unknown) => Respuesta | 'sin red' | Promise<Respuesta>);
 
 jest.mock('@/components/ui/toast', () => ({ showToast: jest.fn() }));
 
@@ -47,8 +47,13 @@ const ok = (body: unknown): Respuesta => ({ status: 200, body });
 const perfil = (id: string, ...households: Hogar[]) =>
   ok({ id, displayName: 'Ana', email: 'ana@e2e.cellier.test', households });
 const detalle = (h: Hogar) => ok({ ...h, joinCode: 'K7M2QP9X', createdAt: '2026-12-25T12:00:00Z' });
-const solicitud = (status: string) =>
-  ok([{ id: 's', householdId: 'rivas', householdName: 'Casa Rivas', status }]);
+const pedida = (status: string, id = 's', householdId = 'rivas', householdName = 'Casa Rivas') => ({
+  id,
+  householdId,
+  householdName,
+  status,
+});
+const solicitud = (status: string) => ok([pedida(status)]);
 
 beforeEach(async () => {
   Storage.clearSync();
@@ -68,11 +73,11 @@ beforeEach(async () => {
     const destino = servidor[ruta];
     const respuesta =
       typeof destino === 'function'
-        ? destino(typeof entrada === 'string' || method === 'GET' ? null : await entrada.json())
+        ? await destino(typeof entrada === 'string' || method !== 'POST' ? null : await entrada.json())
         : destino;
     if (!respuesta) throw new Error(`El test no esperaba ${ruta}`);
     if (respuesta === 'sin red') throw new TypeError('Network request failed');
-    return new Response(JSON.stringify(respuesta.body), {
+    return new Response(respuesta.status === 204 ? null : JSON.stringify(respuesta.body), {
       status: respuesta.status,
       headers: { 'Content-Type': 'application/json' },
     });
@@ -489,5 +494,241 @@ describe('unirse por código', () => {
     await pulsar('Enviar solicitud');
     expect(screen.getByText(/No pudimos enviar la solicitud/)).toBeTruthy();
     expect(campo().props.value).toBe('K7M2QP9X');
+  });
+});
+
+describe('la sala de espera', () => {
+  const MIAS = '/api/v1/join-requests/mine';
+  const RETIRAR = 'DELETE /api/v1/join-requests/s';
+  const pasar = async (ms: number) => {
+    await act(() => jest.advanceTimersByTimeAsync(ms));
+    await asentar();
+  };
+  const consultas = () => pedidas.filter((p) => p === MIAS).length;
+  let dicho: jest.SpyInstance;
+  const anuncios = () => dicho.mock.calls.map(([texto]) => texto as string);
+
+  beforeEach(async () => {
+    dicho = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear();
+    servidor['/api/v1/me'] = perfil('ana');
+    servidor[MIAS] = solicitud('PENDING');
+    await abrir();
+    pedidas = [];
+  });
+  afterEach(() => focusManager.setFocused(undefined));
+
+  const aceptar = () => {
+    servidor['/api/v1/me'] = perfil('ana', RIVAS);
+    servidor[MIAS] = solicitud('APPROVED');
+  };
+
+  test('pregunta cada 15 s, y deja de hacerlo cuando ya hay respuesta', async () => {
+    await pasar(14_000);
+    expect(consultas()).toBe(0);
+    await pasar(1_500);
+    expect(consultas()).toBe(1);
+    await pasar(15_000);
+    expect(consultas()).toBe(2);
+    servidor[MIAS] = solicitud('REJECTED');
+    await pasar(15_000);
+    expect(consultas()).toBe(3);
+    await pasar(60_000);
+    expect(consultas()).toBe(3);
+  });
+
+  test('en segundo plano no pregunta; al volver, enseguida', async () => {
+    await act(async () => focusManager.setFocused(false));
+    await pasar(120_000);
+    expect(pedidas).toEqual([]);
+    aceptar();
+    await act(async () => focusManager.setFocused(true));
+    await asentar();
+    expect(screen.getByRole('button', { name: 'Entrar a Casa Rivas' })).toBeTruthy();
+  });
+
+  test('con otra pantalla encima tampoco pregunta', async () => {
+    await act(() => router.push('/create'));
+    await pasar(60_000);
+    expect(consultas()).toBe(0);
+  });
+
+  test('al aceptarte lo dice, no salta sola, y entra con el botón', async () => {
+    aceptar();
+    await pasar(16_000);
+    expect(ruta()).toBe('/');
+    expect(anuncios()).toEqual(['Te aceptaron en Casa Rivas. Ya puedes entrar.']);
+    await pulsar('Entrar a Casa Rivas');
+    expect(ruta()).toBe('/h/rivas/home');
+    expect(router.canGoBack()).toBe(false);
+  });
+
+  test.each([
+    ['/api/v1/me', MIAS],
+    [MIAS, '/api/v1/me'],
+  ])('si %s llega antes que %s, tampoco salta ni dice que no tienes hogar', async (_antes, lenta) => {
+    await act(async () => focusManager.setFocused(false));
+    aceptar();
+    const respuesta = servidor[lenta] as Respuesta;
+    const real = globalThis.fetch;
+    globalThis.fetch = jest.fn(async (entrada: Request | string) => {
+      const url = typeof entrada === 'string' ? entrada : entrada.url;
+      if (url.endsWith(lenta)) {
+        pedidas.push(lenta);
+        await new Promise((seguir) => setTimeout(seguir, 3_000));
+        return new Response(JSON.stringify(respuesta.body), {
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return real(entrada);
+    }) as typeof fetch;
+    await act(async () => focusManager.setFocused(true));
+    for (let vuelta = 0; vuelta < 40; vuelta++) {
+      await act(() => jest.advanceTimersByTimeAsync(200));
+      expect(ruta()).toBe('/');
+      expect(screen.queryByText('Todavía no tienes un hogar')).toBeNull();
+    }
+    expect(screen.getByRole('button', { name: 'Entrar a Casa Rivas' })).toBeTruthy();
+  });
+
+  test('al rechazarte lo dice y deja seguir', async () => {
+    servidor[MIAS] = solicitud('REJECTED');
+    await pasar(16_000);
+    expect(anuncios()).toEqual(['No aceptaron tu solicitud para entrar a Casa Rivas.']);
+    expect(screen.getByText('Quien administra Casa Rivas la rechazó.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Crear un hogar' })).toBeTruthy();
+    await pulsar('Unirse con un código');
+    expect(ruta()).toBe('/join');
+  });
+
+  test('al abrir la app, un rechazo se ve; si después pediste otra cosa, ya no', async () => {
+    cliente.clear();
+    servidor[MIAS] = solicitud('REJECTED');
+    await abrir();
+    await pasar(1_000);
+    expect(screen.getByText('No aceptaron tu solicitud')).toBeTruthy();
+    expect(anuncios()).toEqual([]);
+    cliente.clear();
+    servidor[MIAS] = ok([pedida('CANCELLED', 't', 'depa', 'Depa'), pedida('REJECTED')]);
+    await abrir();
+    expect(screen.queryByText('No aceptaron tu solicitud')).toBeNull();
+    expect(screen.getByText('Todavía no tienes un hogar')).toBeTruthy();
+  });
+
+  test('aceptada pero ya expulsada: no ofrece entrar', async () => {
+    servidor[MIAS] = solicitud('APPROVED');
+    await pasar(16_000);
+    expect(screen.queryByRole('button', { name: /^Entrar a/ })).toBeNull();
+    expect(screen.getByText('Todavía no tienes un hogar')).toBeTruthy();
+    expect(anuncios()).toEqual([]);
+  });
+
+  test('si una consulta falla, no pierde la espera: lo dice y sigue preguntando', async () => {
+    servidor[MIAS] = { status: 500, body: {} };
+    await pasar(16_000);
+    expect(screen.getByText('Tu solicitud espera respuesta')).toBeTruthy();
+    expect(screen.getByText(/No pudimos comprobar si te respondieron/)).toBeTruthy();
+    aceptar();
+    await pasar(16_000);
+    expect(screen.getByRole('button', { name: 'Entrar a Casa Rivas' })).toBeTruthy();
+  });
+
+  test('si el servidor vuelve, el sondeo quita el aviso de que no responde', async () => {
+    servidor['/actuator/health'] = 'sin red';
+    servidor[MIAS] = 'sin red';
+    await act(async () => despertarServidor().catch(() => {}));
+    await pasar(16_000);
+    expect(screen.getByText('El servidor no responde')).toBeTruthy();
+    // Un 5xx puede ser el proxy, con el servidor todavía caído.
+    servidor[MIAS] = { status: 503, body: {} };
+    await pasar(15_000);
+    expect(screen.getByText('El servidor no responde')).toBeTruthy();
+    servidor[MIAS] = solicitud('PENDING');
+    await pasar(15_000);
+    expect(screen.queryByText('El servidor no responde')).toBeNull();
+    expect(screen.getByText('Tu solicitud espera respuesta')).toBeTruthy();
+  });
+
+  test('si no puede confirmar los hogares, sigue esperando y lo vuelve a intentar', async () => {
+    aceptar();
+    servidor['/api/v1/me'] = { status: 500, body: {} };
+    await pasar(16_000);
+    expect(screen.getByText('Tu solicitud espera respuesta')).toBeTruthy();
+    aceptar();
+    await pasar(16_000);
+    expect(screen.getByRole('button', { name: 'Entrar a Casa Rivas' })).toBeTruthy();
+  });
+
+  test('con varias pendientes, retira la que se pide', async () => {
+    const otra = pedida('PENDING', 't', 'depa', 'Depa');
+    servidor[MIAS] = ok([pedida('PENDING'), otra]);
+    servidor[RETIRAR] = () => {
+      servidor[MIAS] = ok([pedida('CANCELLED'), otra]);
+      return { status: 204, body: null };
+    };
+    await pasar(16_000);
+    expect(screen.getByText('Tus solicitudes esperan respuesta')).toBeTruthy();
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Retirar solicitud' })[0]!);
+    await asentar();
+    expect(pedidas.filter((p) => p.startsWith('DELETE'))).toEqual([RETIRAR]);
+    expect(screen.queryByText(/Pediste entrar a Casa Rivas/)).toBeNull();
+    expect(screen.getByText(/Pediste entrar a Depa/)).toBeTruthy();
+  });
+
+  test('retirar vuelve a empezar, aunque después no se pueda recargar la lista', async () => {
+    servidor[RETIRAR] = () => {
+      servidor[MIAS] = 'sin red';
+      return { status: 204, body: null };
+    };
+    await pulsar('Retirar solicitud');
+    expect(avisos()).toEqual(['Solicitud retirada']);
+    expect(screen.getByText('Todavía no tienes un hogar')).toBeTruthy();
+    expect(screen.queryByText('Tu solicitud espera respuesta')).toBeNull();
+  });
+
+  test('si la aceptaron justo antes de retirarla, enseña que te aceptaron', async () => {
+    servidor[RETIRAR] = () => {
+      aceptar();
+      return { status: 409, body: { detail: 'Esa solicitud ya está resuelta.' } };
+    };
+    await pulsar('Retirar solicitud');
+    expect(avisos()).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Entrar a Casa Rivas' })).toBeTruthy();
+  });
+
+  test('si ya estaba resuelta y no se puede recargar, no dice que falló retirarla', async () => {
+    servidor[RETIRAR] = () => {
+      servidor[MIAS] = 'sin red';
+      return { status: 409, body: { detail: 'Esa solicitud ya está resuelta.' } };
+    };
+    await pulsar('Retirar solicitud');
+    expect(screen.queryByText(/No pudimos retirar/)).toBeNull();
+    expect(screen.getByText(/No pudimos comprobar si te respondieron/)).toBeTruthy();
+  });
+
+  test('unos hogares pedidos antes de que te aceptaran no tapan la respuesta', async () => {
+    await pasar(14_000);
+    let primera = true;
+    servidor['/api/v1/me'] = () => {
+      if (!primera) return perfil('ana', RIVAS);
+      primera = false;
+      return new Promise((seguir) => setTimeout(() => seguir(perfil('ana')), 5_000));
+    };
+    await act(async () => void cliente.invalidateQueries({ queryKey: ['me'] }));
+    servidor[MIAS] = solicitud('APPROVED');
+    await pasar(10_000);
+    expect(screen.getByRole('button', { name: 'Entrar a Casa Rivas' })).toBeTruthy();
+  });
+
+  test('sin respuesta al retirar, lo dice; si sí había llegado, sale de la espera', async () => {
+    servidor[RETIRAR] = 'sin red';
+    await pulsar('Retirar solicitud');
+    expect(screen.getByText(/No pudimos retirar la solicitud/)).toBeTruthy();
+    expect(screen.getByText('Tu solicitud espera respuesta')).toBeTruthy();
+    servidor[RETIRAR] = () => {
+      servidor[MIAS] = solicitud('CANCELLED');
+      return 'sin red';
+    };
+    await pulsar('Retirar solicitud');
+    expect(screen.getByText('Todavía no tienes un hogar')).toBeTruthy();
   });
 });
