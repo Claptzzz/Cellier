@@ -8,6 +8,8 @@ expo-env.d.ts
 # Proyecto nativo: lo genera "expo prebuild" desde app.json. No se edita a mano.
 /android
 /ios
+# Lo que Gradle compila de los módulos propios.
+/modules/*/android/build/
 .kotlin/
 
 # Firmas

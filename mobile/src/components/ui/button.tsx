@@ -1,0 +1,96 @@
+import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
+
+import { useTheme } from '@/theme/theme';
+import { espacio, radio, TACTO, type TonoTexto } from '@/theme/tokens';
+
+import { Icon, type IconName } from './icon';
+import { Text } from './text';
+
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+
+type ButtonProps = {
+  /** Verbo y resultado: "Guardar cambios", no "Enviar". */
+  label: string;
+  onPress: () => void;
+  variant?: ButtonVariant;
+  icon?: IconName;
+  disabled?: boolean;
+  loading?: boolean;
+  /** Ocupa todo el ancho. */
+  block?: boolean;
+};
+
+export function Button({
+  label,
+  onPress,
+  variant = 'primary',
+  icon,
+  disabled = false,
+  loading = false,
+  block = false,
+}: ButtonProps) {
+  const { colores } = useTheme();
+  const inerte = disabled || loading;
+  // Sobre danger va `surface` y no blanco: en oscuro el blanco se queda en 2,7:1.
+  const tono: TonoTexto =
+    variant === 'primary' ? 'accentContrast' : variant === 'danger' ? 'surface' : 'text';
+  const relleno = {
+    primary: colores.accent,
+    danger: colores.danger,
+    secondary: colores.surfaceRaised,
+    ghost: 'transparent',
+  }[variant];
+  const solido = variant === 'primary' || variant === 'danger';
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: inerte, busy: loading }}
+      disabled={inerte}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.boton,
+        block && styles.bloque,
+        {
+          backgroundColor: pressed && !solido ? colores.surfaceSunken : relleno,
+          borderColor: variant === 'secondary' ? colores.borderStrong : 'transparent',
+        },
+        pressed && styles.pulsado,
+        pressed && solido && styles.pulsadoSolido,
+        disabled && styles.apagado,
+      ]}
+    >
+      {loading ? (
+        <ActivityIndicator size="small" color={colores[tono]} />
+      ) : (
+        icon && <Icon name={icon} size={18} tone={tono} />
+      )}
+      <Text variant="enfasis" tone={tono} style={styles.etiqueta}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  boton: {
+    minHeight: TACTO,
+    maxWidth: '100%',
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: espacio[2],
+    paddingHorizontal: espacio[4],
+    paddingVertical: espacio[2],
+    borderWidth: 1,
+    borderRadius: radio.md,
+  },
+  bloque: { alignSelf: 'stretch' },
+  pulsado: { transform: [{ translateY: 1 }] },
+  pulsadoSolido: { opacity: 0.85 },
+  apagado: { opacity: 0.45 },
+  // Encoge y parte línea: con la fuente al máximo, truncar esconde qué hace el botón.
+  etiqueta: { flexShrink: 1, textAlign: 'center' },
+});
