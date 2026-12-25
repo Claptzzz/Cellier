@@ -143,6 +143,14 @@ Warn y danger tienen casi la misma luminancia y en deuteranopía son el mismo am
 forma y el texto son lo que los separa. Los tonos neutral y accent del badge **no** llevan
 icono: no son estados, rotulan categorías ("Alacena", "Plantilla").
 
+Una fila de despensa enseña un solo estado, y "Se acabó" manda sobre el vencimiento. Textos,
+tonos y prioridad: "Los badges de una fila de despensa" en `docs/design-system.md`.
+
+**Nunca atenúes contenido con opacidad.** El estado va en el texto, el badge o el tachado: un
+producto agotado lleva el badge "Se acabó" (`danger`) y uno ya marcado en el reporte lleva la
+casilla marcada y el nombre tachado. La opacidad baja el contraste de toda la fila a la vez (en
+la web dejó texto en 2,2:1). Solo se atenúa un control deshabilitado.
+
 Iconos: Phosphor, el mismo set de la web, en peso **regular** (el que usa la web) en toda la
 app. Nada de emojis como iconos ni de mezclar sets.
 

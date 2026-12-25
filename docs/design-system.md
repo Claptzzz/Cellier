@@ -60,6 +60,21 @@ en todas.
 Los ratios de estas tablas los recalcula `mobile/src/theme/colors.test.ts`, que además exige
 que el móvil y `frontend/src/styles.scss` tengan estos mismos valores.
 
+### Nunca atenuar contenido con opacidad
+
+El estado de una fila va en el **texto**, el **badge** o el **tachado**. La opacidad baja a la
+vez el contraste de todo lo que hay dentro, también el de los tokens que ya están al límite, y
+ninguna tabla de este documento la ve. La web atenuaba dos filas y su texto se quedaba en 2.2:1:
+
+| Fila | Antes | Ahora |
+|---|---|---|
+| Producto agotado | opacidad al 60 % | badge «Se acabó» |
+| Producto ya marcado en el reporte | opacidad al 55 % | casilla marcada y nombre tachado |
+
+La excepción son los **controles deshabilitados**, que WCAG 1.4.3 deja fuera del mínimo. Las
+animaciones de entrada, el parpadeo de un esqueleto y el velo de un diálogo no son contenido
+atenuado. Vale igual para la web y para el móvil.
+
 ### Fondos de estado
 
 Los cuatro tokens `*-weak` son fondos de estado, no colores de texto, y por eso no llevan
@@ -374,6 +389,22 @@ Cada tono de estado lleva ahora un icono elegido por **silueta**, no por relleno
 Triángulo contra círculo es la máxima diferencia de contorno disponible a 14px, y es la
 convención de la señalética vial por el mismo motivo. `neutral` y `accent` no llevan icono
 porque no son estados: rotulan categorías ("Alacena", "Plantilla").
+
+### Los badges de una fila de despensa
+
+La web y el móvil usan los mismos. La fila enseña **un solo estado**, el primero de esta tabla
+que se cumpla, junto al badge `neutral` de la categoría si la tiene:
+
+| Prioridad | Cuándo | Texto | Tono | Icono |
+|---|---|---|---|---|
+| 1 | cantidad 0 | «Se acabó» | `danger` | `x-circle` |
+| 2 | la fecha ya pasó | «Venció ayer», «Venció hace 5 días» | `danger` | `x-circle` |
+| 3 | vence hoy o en los próximos 3 días | «Vence hoy», «Vence mañana», «Vence en 3 días» | `warn` | `warning` |
+| 4 | vence más adelante | «Vence 13 jun 2027», texto en `--text-muted` | sin badge | |
+
+**«Se acabó» manda sobre el vencimiento**: sin unidades, la fecha no informa de nada, así que
+tampoco se escribe como texto. «Se acabó» y «Venció…» comparten tono e icono a propósito; los
+separa el texto, y nunca salen juntos.
 
 Verificado en captura, en ambos temas, en escala de grises y con deuteranopía simulada: los
 tres estados se separan por forma. El texto de cada estado además difiere, así que hay dos

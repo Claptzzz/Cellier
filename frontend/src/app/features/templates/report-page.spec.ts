@@ -93,6 +93,21 @@ describe('ReportPage', () => {
     expect(casilla.checked).toBe(true);
   });
 
+  it('lo marcado se tacha y no se atenúa', () => {
+    const { fixture, el } = render();
+    const linea = el.querySelector('section li') as HTMLElement;
+    const nombre = [...linea.querySelectorAll('span')]
+      .find((s) => s.children.length === 0 && s.textContent?.trim() === 'Huevos');
+    expect(nombre?.classList).not.toContain('line-through');
+
+    (linea.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
+    fixture.detectChanges();
+
+    expect(nombre?.classList).toContain('line-through');
+    // Con opacidad, «Faltan 6 · tienes 4 de 10» se quedaba en 2,2:1.
+    expect(linea.innerHTML).not.toContain('opacity-');
+  });
+
   it('lo ya cubierto va al final, plegado', () => {
     const { el } = render();
 

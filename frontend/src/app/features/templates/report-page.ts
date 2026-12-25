@@ -132,8 +132,7 @@ import { reportAsText } from './report-text';
                     <li>
                       <label
                         class="flex cursor-pointer items-center gap-3 border-b border-border py-3
-                               last:border-0"
-                        [class.opacity-55]="isChecked(item)">
+                               last:border-0">
                         <input
                           type="checkbox"
                           class="h-6 w-6 flex-none accent-accent"
