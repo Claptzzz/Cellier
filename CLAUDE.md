@@ -98,6 +98,10 @@ que huela a decidido, búscalo antes en los documentos del índice de abajo.
     hay que saber si el valor es correcto, lo dice el programa que lo usa (la build, el
     arranque) o lo comprueba el usuario. `.claude/settings.json` bloquea la lectura directa con
     la herramienta Read, pero no un comando de terminal: para eso está esta regla.
+27. Antes de capturar pantalla o grabar en el teléfono, comprueba que "No molestar" esté activo
+    (`adb shell settings get global zen_mode`; `0` es apagado). Si no lo está, pídeselo al
+    usuario y espera; no lo actives tú. Si igual se cuela una notificación, borra la captura y
+    no transcribas su texto.
 
 Las lecciones de la fase web siguen aplicando: "vacío" contra "todavía no lo sé"; un test
 que pasa a la primera se falsifica; una herramienta que solo dice que sí no se distingue de
