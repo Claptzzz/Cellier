@@ -176,6 +176,19 @@ null y se pinta un esqueleto, no un vacío.
 Un vacío es una invitación a actuar: dice qué hacer y ofrece el control para hacerlo. Ningún
 control sin acción, en ninguna pantalla.
 
+## Avisos que aparecen solos
+
+Lo que aparece o cambia sin que la persona lo toque se anuncia con una región viva, y tiene que
+ser **un grupo `accessible`, no un `View` corriente**: en un `View` corriente TalkBack no dice nada
+de lo que cambia dentro, aunque lleve `accessibilityLiveRegion`.
+
+```tsx
+<View accessible accessibilityLiveRegion="polite">…los textos del aviso…</View>
+<Button label="Reintentar" />  {/* fuera: dentro del grupo no se podría enfocar */}
+```
+
+Un aviso solo aparece si hay algo que esperar o que hacer. Si todo va bien, no dice nada.
+
 ## Texto
 
 Español de Chile, voz de la interfaz, no de una persona.
@@ -214,5 +227,6 @@ Una captura es una fotografía, no una comprobación. Para cada pantalla nueva:
 3. Mira las capturas y critícalas antes de reportar; si usas la skill `impeccable`, su
    `critique`/`audit` es la revisión, no la dirección estética.
 4. Lo que use la cámara, en un teléfono físico.
-5. Afirma lo que importa, no solo que no reventó: áreas táctiles ≥48dp, la banda presente con
+5. Si algo aparece solo, escúchalo con TalkBack en el teléfono. Un test solo ve las propiedades.
+6. Afirma lo que importa, no solo que no reventó: áreas táctiles ≥48dp, la banda presente con
    su track, ningún control sin acción.

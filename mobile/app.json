@@ -70,7 +70,8 @@
             "fontScale"
           ]
         }
-      ]
+      ],
+      "expo-secure-store"
     ]
   }
 }

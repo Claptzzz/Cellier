@@ -86,6 +86,23 @@ class TokenServiceTest {
             assertThat(jwt.getExpiresAt()).isEqualTo(T0.plus(Duration.ofMinutes(15)));
         }
 
+        /**
+         * El móvil guarda el par en una entrada del almacén del sistema, que en algunas versiones
+         * de iOS no admite más de 2048 bytes. Un claim nuevo se nota aquí antes que en un teléfono.
+         * El tope de la entrada, 1536, está en {@code mobile/src/session/tokens.ts}; el resto de la
+         * entrada son 102 bytes.
+         */
+        @Test
+        @DisplayName("el access token más largo cabe en la entrada que guarda el móvil")
+        void accessTokenCabeEnElAlmacenDelMovil() {
+            User largo = User.fromGoogle("google-sub-123", "a".repeat(254), "\uD83E\uDED9".repeat(100), null);
+            ReflectionTestUtils.setField(largo, "id", UUID.randomUUID());
+
+            IssuedTokens tokens = service().issueFor(largo);
+
+            assertThat(tokens.accessToken().length()).isLessThanOrEqualTo(1536 - 102);
+        }
+
         @Test
         @DisplayName("el refresh token se guarda solo como hash SHA-256, nunca en claro")
         void refreshTokenSeGuardaHasheado() {
