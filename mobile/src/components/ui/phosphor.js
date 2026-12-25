@@ -4,6 +4,7 @@
 export { ArrowLeftIcon } from 'phosphor-react-native/src/icons/ArrowLeft';
 export { ArrowSquareOutIcon } from 'phosphor-react-native/src/icons/ArrowSquareOut';
 export { ArrowsClockwiseIcon } from 'phosphor-react-native/src/icons/ArrowsClockwise';
+export { CaretDownIcon } from 'phosphor-react-native/src/icons/CaretDown';
 export { CheckIcon } from 'phosphor-react-native/src/icons/Check';
 export { CopyIcon } from 'phosphor-react-native/src/icons/Copy';
 export { InfoIcon } from 'phosphor-react-native/src/icons/Info';

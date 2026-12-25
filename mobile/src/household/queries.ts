@@ -33,10 +33,10 @@ const hayPendientes = (solicitudes: Solicitud[] | undefined) =>
 /**
  * Una `APPROVED` no prueba que sigas en el hogar: sobrevive a una expulsión. Eso lo dice `useYo`.
  *
- * Mientras haya una pendiente se vuelve a preguntar, pero solo con la pantalla a la vista y la app
+ * Con `sondear`, mientras haya una pendiente se vuelve a preguntar, pero solo con la pantalla a la vista y la app
  * en primer plano: cada consulta mantiene encendido el servidor, y eso gasta la cuota de Azure.
  */
-export function useMisSolicitudes(enabled: boolean) {
+export function useMisSolicitudes({ enabled, sondear }: { enabled: boolean; sondear: boolean }) {
   const aLaVista = useIsFocused();
   return useQuery({
     queryKey: CLAVE_SOLICITUDES,
@@ -56,6 +56,6 @@ export function useMisSolicitudes(enabled: boolean) {
       return ahora;
     },
     enabled,
-    refetchInterval: ({ state }) => aLaVista && hayPendientes(state.data) && SONDEO_MS,
+    refetchInterval: ({ state }) => sondear && aLaVista && hayPendientes(state.data) && SONDEO_MS,
   });
 }

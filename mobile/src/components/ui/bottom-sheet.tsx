@@ -4,13 +4,14 @@ import {
   BottomSheetModal,
   BottomSheetScrollView,
 } from '@gorhom/bottom-sheet';
-import { type ReactNode, useEffect, useRef } from 'react';
-import { BackHandler, StyleSheet, useWindowDimensions } from 'react-native';
+import { type ComponentRef, type ReactNode, useEffect, useRef } from 'react';
+import { AccessibilityInfo, BackHandler, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme/theme';
 import { espacio, radio, tamano, VELO, VELO_OPACIDAD } from '@/theme/tokens';
 
+import { ocultarLoDeDetras } from './behind-sheet';
 import { Text } from './text';
 
 type BottomSheetProps = {
@@ -40,6 +41,7 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const hoja = useRef<BottomSheetModal>(null);
+  const cabecera = useRef<ComponentRef<typeof View>>(null);
 
   // Un dismiss() a una hoja que no está presentada la bloquea para siempre: los present()
   // siguientes no hacen nada (gorhom/react-native-bottom-sheet#2669). Se cierra una sola vez.
@@ -54,6 +56,7 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
     };
     presentada.current = true;
     hoja.current?.present();
+    const mostrarLoDeDetras = ocultarLoDeDetras();
     // gorhom no escucha el botón atrás: sin esto, atrás saldría de la pantalla de debajo.
     const atras = BackHandler.addEventListener('hardwareBackPress', () => {
       cerrar();
@@ -61,6 +64,7 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
     });
     return () => {
       atras.remove();
+      mostrarLoDeDetras();
       cerrar();
     };
   }, [open]);
@@ -71,6 +75,12 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
       onDismiss={() => {
         presentada.current = false;
         onClose();
+      }}
+      onChange={(indice) => {
+        // Ya desplegada. Sin esto, el foco de TalkBack se queda en el botón que la abrió.
+        if (indice >= 0 && cabecera.current) {
+          AccessibilityInfo.sendAccessibilityEvent(cabecera.current, 'focus');
+        }
       }}
       enableDynamicSizing
       maxDynamicContentSize={height * 0.9}
@@ -84,9 +94,11 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
       <BottomSheetScrollView
         contentContainerStyle={[styles.contenido, { paddingBottom: insets.bottom + espacio[4] }]}
       >
-        <Text variant="titulo" accessibilityRole="header" style={styles.titulo}>
-          {title}
-        </Text>
+        <View ref={cabecera} accessible accessibilityRole="header" accessibilityLabel={title}>
+          <Text variant="titulo" style={styles.titulo}>
+            {title}
+          </Text>
+        </View>
         {children}
       </BottomSheetScrollView>
     </BottomSheetModal>

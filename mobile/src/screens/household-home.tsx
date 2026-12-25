@@ -6,10 +6,12 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
+import { resumenDeHogar } from '@/household/describe';
 import { useHogar, useYo } from '@/household/queries';
 import { espacio } from '@/theme/tokens';
 
 import { AccountCard } from './account-card';
+import { HouseholdSwitcher } from './household-switcher';
 import { JoinCode } from './join-code';
 import { LoadError } from './load-error';
 import { Screen } from './screen';
@@ -26,14 +28,9 @@ export function HouseholdHome() {
 
   return (
     <Screen>
-      <View>
-        <Text variant="titulo" accessibilityRole="header">
-          {hogar.name}
-        </Text>
-        <Text tone="textMuted">
-          {hogar.memberCount === 1 ? '1 persona' : `${hogar.memberCount} personas`}
-          {admin ? ' · lo administras' : ' · eres miembro'}
-        </Text>
+      <View style={styles.cabecera}>
+        <HouseholdSwitcher hogar={hogar} />
+        <Text tone="textMuted">{resumenDeHogar(hogar)}</Text>
       </View>
       <AvisoServidor />
       <Card>
@@ -64,4 +61,7 @@ export function HouseholdHome() {
   );
 }
 
-const styles = StyleSheet.create({ esqueleto: { gap: espacio[2] } });
+const styles = StyleSheet.create({
+  cabecera: { gap: espacio[2] },
+  esqueleto: { gap: espacio[2] },
+});

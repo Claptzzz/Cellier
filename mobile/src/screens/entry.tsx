@@ -1,8 +1,6 @@
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { useAnunciar } from '@/components/ui/announce';
-import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
@@ -15,26 +13,23 @@ import { AccountCard } from './account-card';
 import { LoadError } from './load-error';
 import { Screen } from './screen';
 import { AvisoServidor } from './server-status';
-import { Accepted, WaitingRoom } from './waiting-room';
+import { StartOptions } from './start-options';
+import { Accepted, Rejected, useAnunciarRespuesta, WaitingRoom } from './waiting-room';
 
 /**
  * Decide a dónde va quien abre la app. «No tienes hogar» solo se dice sabiéndolo: con los hogares y
  * las solicitudes ya cargados.
  */
 export function Entry() {
-  const router = useRouter();
   const yo = useYo();
   const inicial = yo.data ? hogarInicial(yo.data) : null;
-  const solicitudes = useMisSolicitudes(yo.data !== undefined && inicial === null);
-  const { pendientes, aceptada, rechazada, rechazoNuevo } = useEspera(
-    yo.data?.households ?? [],
-    solicitudes.data ?? [],
-  );
-  useAnunciar(
-    aceptada
-      ? `Te aceptaron en ${aceptada.householdName}. Ya puedes entrar.`
-      : rechazoNuevo && `No aceptaron tu solicitud para entrar a ${rechazada?.householdName}.`,
-  );
+  const solicitudes = useMisSolicitudes({
+    enabled: yo.data !== undefined && inicial === null,
+    sondear: true,
+  });
+  const espera = useEspera(yo.data?.households, solicitudes.data ?? []);
+  const { pendientes, aceptada, rechazada } = espera;
+  useAnunciarRespuesta(espera);
 
   // Si te aceptaron mientras mirabas, entras tú con el botón.
   if (inicial && !aceptada) {
@@ -51,16 +46,7 @@ export function Entry() {
           <Accepted userId={yo.data.id} solicitud={aceptada} />
         ) : solicitudes.data ? (
           <View style={styles.sala}>
-            {rechazada && (
-              <View style={styles.bloque}>
-                <Text variant="enfasis" accessibilityRole="header">
-                  No aceptaron tu solicitud
-                </Text>
-                <Text tone="textMuted">
-                  {`Quien administra ${rechazada.householdName} la rechazó.`}
-                </Text>
-              </View>
-            )}
+            {rechazada && <Rejected solicitud={rechazada} />}
             {pendientes.length > 0 ? (
               <WaitingRoom pendientes={pendientes} sinNoticias={solicitudes.isError} />
             ) : (
@@ -71,13 +57,7 @@ export function Entry() {
                     ? 'Puedes crear un hogar, o pedir entrar con otro código.'
                     : 'Crea el tuyo, o entra en uno que ya existe con su código.'}
                 </Text>
-                <Button block label="Crear un hogar" onPress={() => router.push('/create')} />
-                <Button
-                  block
-                  variant="secondary"
-                  label="Unirse con un código"
-                  onPress={() => router.push('/join')}
-                />
+                <StartOptions />
               </View>
             )}
           </View>

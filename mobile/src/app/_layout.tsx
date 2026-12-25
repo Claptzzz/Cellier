@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { BehindSheet } from '@/components/ui/behind-sheet';
 import { ToastHost } from '@/components/ui/toast';
 import { crearQueryClient } from '@/query/client';
 import { conectarFoco } from '@/query/focus';
@@ -29,6 +30,8 @@ function Pantallas() {
         <Stack.Screen name="h/[householdId]" />
         <Stack.Screen name="create" />
         <Stack.Screen name="join" />
+        <Stack.Screen name="another" />
+        <Stack.Screen name="requests" />
       </Stack.Protected>
       <Stack.Protected guard={sesion === 'cerrada'}>
         <Stack.Screen name="login" />
@@ -54,7 +57,9 @@ export default function RootLayout() {
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
           <BottomSheetModalProvider>
-            <Pantallas />
+            <BehindSheet>
+              <Pantallas />
+            </BehindSheet>
           </BottomSheetModalProvider>
           <ToastHost />
         </ThemeProvider>
