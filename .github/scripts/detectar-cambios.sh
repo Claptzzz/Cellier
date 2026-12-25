@@ -4,6 +4,10 @@
 #
 #   .github/scripts/detectar-cambios.sh backend origin/main
 #
+# "imagen" no es un job de CI: dice si entre dos commits cambio algo que entra en la imagen
+# de produccion. Lo preguntan deploy-azure.yml, para no construirla sin motivo, e
+# infra/desplegar.sh, para saber si la ultima publicada vale para el commit pedido.
+#
 # Escribe correr=true|false en GITHUB_OUTPUT (y siempre en el log). Ante la duda, true: sin
 # base, con una base que no es antepasada de HEAD o si cambia el propio CI, el job corre
 # entero. Un job de mas cuesta un minuto; uno de menos es un verde falso.
@@ -11,16 +15,18 @@
 # Codigos de salida: 0 decidido · 2 mal uso (job desconocido).
 set -euo pipefail
 
-job=${1:?uso: detectar-cambios.sh <job> [base]}
+job=${1:?uso: detectar-cambios.sh <job> [base] [hasta]}
 base=${2:-}
+hasta=${3:-HEAD}
 
 # Que rutas mira cada job. docs/openapi.json es el contrato entre backend y movil.
 # Un patron de case: el * tambien cruza las barras.
 le_importa() {
-  case $1 in
+  local job=$1 ruta=$2
+  case $ruta in
     .github/workflows/ci.yml | .github/actions/cambios/* | .github/scripts/detectar-cambios.sh) return 0 ;;
   esac
-  case $job:$1 in
+  case $job:$ruta in
     backend:backend/* | backend:docs/openapi.json) return 0 ;;
     contrato:docs/openapi.json | contrato:.github/oasdiff-niveles.txt) return 0 ;;
     contrato:.github/excepciones-contrato/*) return 0 ;;
@@ -28,12 +34,18 @@ le_importa() {
     frontend:frontend/*) return 0 ;;
     # design-system.md: un test compara con el los colores de la app.
     mobile:mobile/* | mobile:docs/openapi.json | mobile:docs/design-system.md) return 0 ;;
+    imagen:Dockerfile | imagen:.dockerignore | imagen:.github/workflows/deploy-azure.yml) return 0 ;;
   esac
+  # La imagen lleva el backend y la web: sus rutas son las de esos dos jobs, no una copia.
+  if [ "$job" = imagen ]; then
+    le_importa backend "$ruta" || le_importa frontend "$ruta"
+    return
+  fi
   return 1
 }
 
 case $job in
-  backend | contrato | frontend | mobile) ;;
+  backend | contrato | frontend | mobile | imagen) ;;
   *)
     echo "::error::detectar-cambios.sh no conoce el job '$job'." >&2
     exit 2
@@ -51,20 +63,20 @@ decidir() {
 if [ -z "$base" ]; then
   decidir true "Corre entero: no hay una base con la que comparar."
 fi
-if ! git merge-base --is-ancestor "$base" HEAD 2> /dev/null; then
-  decidir true "Corre entero: '$base' no es un antepasado de HEAD."
+if ! git merge-base --is-ancestor "$base" "$hasta" 2> /dev/null; then
+  decidir true "Corre entero: '$base' no es un antepasado de $hasta."
 fi
 
 # --no-renames: un archivo movido fuera de backend/ cuenta tambien como borrado en backend/.
 # -z: sin el, git entrecomilla las rutas con tildes y dejarian de coincidir.
 lista=$(mktemp)
 trap 'rm -f "$lista"' EXIT
-git diff --name-only --no-renames -z "$base" HEAD > "$lista"
+git diff --name-only --no-renames -z "$base" "$hasta" > "$lista"
 
 total=0
 while IFS= read -r -d '' ruta; do
   total=$((total + 1))
-  if le_importa "$ruta"; then
+  if le_importa "$job" "$ruta"; then
     decidir true "Corre: cambio $ruta respecto a ${base:0:12}."
   fi
 done < "$lista"

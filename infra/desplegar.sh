@@ -4,14 +4,20 @@
 #
 #   infra/desplegar.sh [sha]
 #
-# Sin argumento toma la punta de main en el remoto (git ls-remote origin), no la copia local
-# de origin/main, que puede estar desactualizada. Acepta un SHA abreviado si el commit esta
-# en el repo local.
+# Sin argumento toma la punta de main en el remoto, no la copia local de origin/main, que
+# puede estar desactualizada. Acepta un SHA abreviado si el commit esta en el repo local.
+#
+# No todos los commits de main tienen imagen: si no cambia nada de lo que entra en ella, no se
+# construye. Si el commit pedido no la tiene, busca la ultima publicada y:
+#   - si desde entonces no cambio nada que entre en la imagen, despliega esa y lo dice;
+#   - si cambio algo, SE NIEGA: CI sigue en marcha, fallo, o fallo la imagen. Desplegar la
+#     anterior haria creer que se subio lo nuevo.
 #
 # Es el sustituto del job "desplegar" mientras el tenant de Entra no deje crear la identidad
 # federada (infra/README.md, "Despliegue manual"). Hace lo mismo que ese job:
-#   1. comprueba que ghcr.io sirve la imagen SIN credenciales, como la descarga Azure. Solo
-#      existe si el job "imagen" la subio, y ese job solo corre tras CI en verde en main;
+#   1. elige una imagen que ghcr.io sirve SIN credenciales, como la descarga Azure
+#      (.github/scripts/ultima-imagen.sh). Solo existe si el job "imagen" la subio, y ese job
+#      solo corre tras CI en verde en main;
 #   2. az containerapp update --image <imagen>;
 #   3. .github/scripts/esperar-revision.sh: la ultima revision lista y con ESA imagen;
 #   4. .github/scripts/verificar-health.sh: 200 con "status":"UP" en la URL publica.
@@ -47,9 +53,9 @@ done
 # --- 1. El commit -----------------------------------------------------------------------
 
 if [ $# -eq 0 ]; then
-  linea=$(git -C "$raiz" ls-remote origin refs/heads/main) ||
-    error "no se pudo leer main en el remoto 'origin'."
-  sha=${linea%%[[:space:]]*}
+  # fetch y no ls-remote: para comparar hacen falta los commits, no solo el SHA.
+  git -C "$raiz" fetch --quiet origin main || error "no se pudo leer main en el remoto 'origin'."
+  sha=$(git -C "$raiz" rev-parse FETCH_HEAD)
   echo "Commit: $sha (punta de main en origin)"
 else
   arg=$1
@@ -65,30 +71,35 @@ else
   echo "Commit: $sha"
 fi
 [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || error "SHA invalido: '$sha'."
-imagen="$repo_imagen:$sha"
+git -C "$raiz" cat-file -e "$sha^{commit}" 2>/dev/null ||
+  error "$sha no esta en el repo local: git fetch y reintenta."
 
-# --- 2. La imagen en ghcr.io, sin credenciales ------------------------------------------
+# --- 2. La imagen: la de ese commit o una equivalente -----------------------------------
 
-# Registro y repositorio: ghcr.io/claptzzz/cellier -> ghcr.io + claptzzz/cellier.
-registro=${repo_imagen%%/*}
-ruta=${repo_imagen#*/}
-respuesta_token=$(curl -sS --max-time 30 "https://$registro/token?scope=repository:$ruta:pull") ||
-  error "no se pudo contactar con $registro."
-token=$(jq -r '.token // empty' <<<"$respuesta_token")
-if [ -z "$token" ]; then
-  # ghcr.io niega el token anonimo si el paquete es privado o no existe. Privado tambien es
-  # un fallo: la Container App descarga sin credenciales y no podria arrancarlo.
-  error "$registro no da acceso anonimo a $ruta (paquete privado o inexistente): $respuesta_token"
-fi
-aceptar='application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json'
-codigo=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' -I \
-  -H "Authorization: Bearer $token" -H "Accept: $aceptar" \
-  "https://$registro/v2/$ruta/manifests/$sha") || error "no se pudo consultar el manifiesto en $registro."
-case "$codigo" in
-  200) echo "Imagen: $imagen existe y se descarga sin credenciales." ;;
-  404) error "$imagen no existe. El job 'imagen' de Deploy Azure no la subio: CI no termino en verde para ese commit, o el commit no llego a main." ;;
-  *) error "$registro respondio $codigo al pedir el manifiesto de $imagen." ;;
+codigo=0
+con_imagen=$(cd "$raiz" && IMAGEN_REPO="$repo_imagen" "$scripts/ultima-imagen.sh" "$sha") || codigo=$?
+case $codigo in
+  0) ;;
+  1) error "no hay ninguna imagen publicada para $sha ni para los commits anteriores." ;;
+  *) error "no se pudo saber que imagenes hay publicadas. No se despliega nada." ;;
 esac
+
+if [ "$con_imagen" != "$sha" ]; then
+  decision=$(cd "$raiz" && env -u GITHUB_OUTPUT -u GITHUB_STEP_SUMMARY \
+    "$scripts/detectar-cambios.sh" imagen "$con_imagen" "$sha") ||
+    error "no se pudo comparar $sha con $con_imagen."
+  # Solo un "false" expreso permite usar otra imagen que la pedida.
+  if [ "${decision%%$'\n'*}" != correr=false ]; then
+    echo "${decision#*$'\n'}" >&2
+    error "$sha no tiene imagen y trae cambios que deberian estar en ella. O CI (o el job 'imagen' de Deploy Azure) sigue en marcha, o fallo: miralo en Actions.
+Si lo que quieres es desplegar la ultima publicada, SIN esos cambios:
+  ./infra/desplegar.sh $con_imagen"
+  fi
+  echo "$sha no tiene imagen propia: desde ${con_imagen:0:12} no cambio nada que entre en ella."
+  echo "Se despliega la de $con_imagen, que es equivalente."
+fi
+imagen="$repo_imagen:$con_imagen"
+echo "Imagen: $imagen existe y se descarga sin credenciales."
 
 # --- 3. Sesion de Azure -----------------------------------------------------------------
 

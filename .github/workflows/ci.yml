@@ -42,6 +42,9 @@ jobs:
       - name: Falsificar el detector de cambios
         run: .github/scripts/probar-detector.sh
 
+      - name: Falsificar la eleccion de imagen de infra/desplegar.sh
+        run: .github/scripts/probar-desplegar.sh
+
   backend:
     name: Backend · mvnw verify
     runs-on: ubuntu-latest

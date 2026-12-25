@@ -202,7 +202,8 @@ Server** como base de datos.
 Hay entrega continua, pero no despliegue automático:
 
 1. Cada push a `main` con CI en verde construye la imagen y la sube a `ghcr.io`, etiquetada
-   con el SHA del commit ([`deploy-azure.yml`](.github/workflows/deploy-azure.yml)).
+   con el SHA del commit ([`deploy-azure.yml`](.github/workflows/deploy-azure.yml)). Si no
+   cambió nada que entre en ella, como en un merge solo de `/mobile`, no construye nada.
 2. El despliegue es **manual**, con [`infra/desplegar.sh`](infra/desplegar.sh). El tenant de
    la universidad no permite crear la identidad federada que GitHub necesitaría para entrar
    en Azure.
@@ -385,7 +386,7 @@ cada pull request**, con estos trabajos en paralelo:
 
 | Trabajo | Qué hace |
 |---|---|
-| **Filtros** | Comprueba que el detector de cambios sabe decir que sí y que no |
+| **Filtros** | Comprueba que el detector de cambios sabe decir que sí y que no, y que `infra/desplegar.sh` elige bien la imagen y se niega cuando toca |
 | **Backend** | `actions/setup-java` con Temurin 25 y caché de Maven, y `./mvnw -B -ntp verify` desde `backend/`. Después comprueba que `docs/openapi.json` está al día |
 | **Contrato** | Compara `docs/openapi.json` con el de la rama de destino y falla si hay un cambio incompatible ([política](docs/politica-compatibilidad-api.md)) |
 | **Frontend** | `actions/setup-node` con caché de npm sobre `frontend/package-lock.json`, y `npm ci`, `npm test` y `npm run build` desde `frontend/` |

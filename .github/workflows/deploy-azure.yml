@@ -6,12 +6,17 @@
 # App a esa imagen y comprueba que la revision nueva esta lista y que /actuator/health
 # responde 200 con status UP en la URL publica. Si algo de eso no se cumple, el job falla.
 #
+# Si desde la ultima imagen publicada no cambio nada que entre en ella (un merge solo de
+# /mobile o de documentacion), no se construye ni se despliega nada: el job "decidir" lo deja
+# dicho en el resumen y los demas se saltan.
+#
 # DESPLIEGUE AUTOMATICO DESACTIVADO mientras no haya identidad federada: el tenant de Entra
 # de la suscripcion supero su cupo de objetos de directorio (infra/README.md, "Despliegue
 # manual"). El job "desplegar" solo corre si la variable de REPOSITORIO AZURE_OIDC_ENABLED
 # vale true. Si no, corre "despliegue-manual", que no toca Azure y deja en el resumen y en
 # una anotacion que la imagen NO se desplego y el comando exacto para desplegarla con
-# infra/desplegar.sh. Exactamente uno de los dos corre: nunca se omite en silencio.
+# infra/desplegar.sh. Si hay imagen
+# nueva, exactamente uno de los dos corre: nunca se omite en silencio.
 #
 # Ojo: un workflow_run solo se ejecuta desde la rama por defecto. Este archivo no hace nada
 # hasta que esta en main.
@@ -32,13 +37,56 @@ concurrency:
 permissions: {}
 
 jobs:
-  imagen:
-    name: Imagen · build y push a ghcr.io
+  decidir:
+    name: Imagen · ¿cambio algo que entre en ella?
     # conclusion == success: CI en verde. event == push: un push a main, no una PR desde
     # una rama que casualmente se llame main.
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      correr: ${{ steps.detectar.outputs.correr }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          # La historia entera: hay que buscar hacia atras el ultimo commit con imagen.
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Se compara con el ultimo commit CON IMAGEN, no con el ultimo CI en verde: si la imagen
+      # de un cambio de backend fallo, o su ejecucion se descarto en la cola, el siguiente
+      # merge solo de /mobile tiene que construirla. Ante la duda, se construye.
+      - name: Comparar con la ultima imagen publicada
+        id: detectar
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || [ "$(git rev-parse HEAD)" != "$SHA" ]; then
+            echo "::error::El checkout no esta en el commit que CI verifico: '$SHA'."
+            exit 1
+          fi
+          # Desde el padre: relanzar esta ejecucion tiene que reconstruir la imagen de $SHA.
+          base=$(.github/scripts/ultima-imagen.sh "$SHA^") || {
+            echo "::warning::No se encontro la ultima imagen publicada: se construye."
+            base=
+          }
+          .github/scripts/detectar-cambios.sh imagen "$base"
+          if grep -qx 'correr=false' "$GITHUB_OUTPUT"; then
+            echo "Sin imagen nueva: la vigente es la de \`$base\`." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  imagen:
+    name: Imagen · build y push a ghcr.io
+    # != 'false' y no == 'true': si la decision faltara, se construye. Si "decidir" falla o se
+    # salta (CI en rojo), este job no corre.
+    needs: decidir
+    if: needs.decidir.outputs.correr != 'false'
     runs-on: ubuntu-latest
     # El build compila el backend y Angular dentro del Dockerfile; en local son unos minutos.
     timeout-minutes: 30
