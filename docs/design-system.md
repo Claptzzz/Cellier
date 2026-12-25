@@ -4,7 +4,7 @@ Referencia escrita. La referencia visual viva es `/dev/ui`, que sólo existe en 
 
 ## Tokens
 
-**Doce tokens semánticos, más cuatro fondos de estado.** `--border` se desdobló en dos tras medir los contrastes:
+**Trece tokens semánticos, más cuatro fondos de estado.** `--border` se desdobló en dos tras medir los contrastes:
 WCAG 1.4.11 sólo exige 3:1 al borde que es el **único indicador** de un control. La hairline
 que separa filas puede y debe ser mucho más tenue que el contorno de un `Input`; con un solo
 token había que elegir entre una hairline demasiado marcada o un contorno de campo que no
@@ -24,10 +24,41 @@ cumple. Son dos trabajos distintos y necesitan dos valores.
 | `--ok` | `#2B7449` | `#5FBE84` | 5.19 / 7.97 · AA |
 | `--warn` | `#8A5A00` | `#E0A33A` | 5.42 / 8.22 · AA |
 | `--danger` | `#B3372C` | `#F0796B` | 5.49 / 6.64 · AA |
+| `--danger-contrast` | `#FFFFFF` | `#06121F` | 6.00 / 6.87 sobre `--danger` |
 
 `--ok` se oscureció de `#2F7D4F` a `#2B7449` en revisión: el valor original medía 4.61:1, a
 0.11 de incumplir AA. Un token al borde del umbral es un token que fallará en cuanto alguien
 lo ponga sobre `--surface-sunken`.
+
+### Texto sobre un relleno de color
+
+Un relleno sólido lleva **su** token de contraste: `--accent-contrast` sobre `--accent` y
+`--danger-contrast` sobre `--danger`. Nunca blanco escrito a mano. En oscuro los rellenos son
+claros y el texto tiene que ser oscuro: el botón de peligro de la web usó blanco fijo y ahí se
+quedaba en 2.74:1. `--ok` y `--warn` no se usan de relleno con texto encima; si algún día hace
+falta, primero se define su token.
+
+### Texto sobre las demás superficies
+
+La primera tabla mide sobre `--surface`. Aquí están las otras. El mínimo es 4.5:1 y se cumple
+en todas.
+
+| Texto | Sobre `--surface-raised` | Sobre `--surface-sunken` | Sobre su fondo de estado |
+|---|---|---|---|
+| `--text` | 16.04 / 13.55 | 13.47 / 15.99 | |
+| `--text-muted` | 5.36 / 6.50 | 4.51 / 7.67 | |
+| `--accent` | 6.01 / 7.11 | 5.05 / 8.39 | 5.22 / 6.47 |
+| `--ok` | 5.53 / 7.14 | 4.64 / 8.42 | 4.79 / 6.52 |
+| `--warn` | 5.77 / 7.36 | 4.84 / 8.68 | 5.02 / 6.88 |
+| `--danger` | 5.84 / 5.95 | 4.91 / 7.02 | 4.91 / 5.92 |
+
+- **`--text-muted` en claro está al límite**: 4.51 sobre `--surface-sunken` y sobre
+  `--danger-weak`. No admite un fondo más oscuro ni bajarle la opacidad.
+- **`--border-strong` sobre `--surface-sunken` en claro da 2.96**, por debajo del 3:1 no
+  textual. No puede ser ahí el único indicador de nada.
+
+Los ratios de estas tablas los recalcula `mobile/src/theme/colors.test.ts`, que además exige
+que el móvil y `frontend/src/styles.scss` tengan estos mismos valores.
 
 ### Fondos de estado
 

@@ -31,9 +31,8 @@ export function Button({
 }: ButtonProps) {
   const { colores } = useTheme();
   const inerte = disabled || loading;
-  // Sobre danger va `surface` y no blanco: en oscuro el blanco se queda en 2,7:1.
   const tono: TonoTexto =
-    variant === 'primary' ? 'accentContrast' : variant === 'danger' ? 'surface' : 'text';
+    variant === 'primary' ? 'accentContrast' : variant === 'danger' ? 'dangerContrast' : 'text';
   const relleno = {
     primary: colores.accent,
     danger: colores.danger,

@@ -116,8 +116,8 @@ Fuera de desarrollo la app exige `https`.
 
 ## Tema y componentes
 
-- `src/theme/colors.ts` se comprueba contra `docs/design-system.md` en un test. Los demás tokens
-  están en `tokens.ts`. Los componentes toman el color de `useTheme()`, nunca un hex.
+- Un test compara `src/theme/colors.ts` **y los colores de la web** con `docs/design-system.md`, y
+  recalcula sus contrastes. Los demás tokens están en `tokens.ts`. Los componentes toman el color de `useTheme()`, nunca un hex.
 - `src/components/ui/` tiene los componentes base. Un icono nuevo se añade en `phosphor.js`,
   `phosphor.d.ts` e `icon.tsx`.
 - **`/dev/ui`** los enseña todos y deja elegir el tema. En desarrollo la app abre ahí; no se

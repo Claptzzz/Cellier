@@ -57,5 +57,5 @@ export const textos: Readonly<Record<VarianteTexto, TextStyle>> = {
 
 export type TonoTexto = Extract<
   keyof Colores,
-  'text' | 'textMuted' | 'accent' | 'accentContrast' | 'ok' | 'warn' | 'danger' | 'surface'
+  'text' | 'textMuted' | 'accent' | 'accentContrast' | 'ok' | 'warn' | 'danger' | 'dangerContrast'
 >;

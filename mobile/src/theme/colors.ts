@@ -1,4 +1,4 @@
-/** Los 12 tokens y los 4 fondos de estado de docs/design-system.md, que es la fuente. */
+/** Los 13 tokens y los 4 fondos de estado de docs/design-system.md, que es la fuente. */
 const claro = {
   surface: '#F3F5F6',
   surfaceRaised: '#FBFCFC',
@@ -12,6 +12,7 @@ const claro = {
   ok: '#2B7449',
   warn: '#8A5A00',
   danger: '#B3372C',
+  dangerContrast: '#FFFFFF',
   accentWeak: '#E3EDF9',
   okWeak: '#E1EFE7',
   warnWeak: '#F6EBD8',
@@ -33,6 +34,7 @@ const oscuro: Colores = {
   ok: '#5FBE84',
   warn: '#E0A33A',
   danger: '#F0796B',
+  dangerContrast: '#06121F',
   accentWeak: '#15293C',
   okWeak: '#142C1F',
   warnWeak: '#2E2410',
