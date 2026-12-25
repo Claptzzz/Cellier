@@ -26,12 +26,18 @@ export type Espera = {
  * sobrevive a una expulsión, y las dos respuestas pueden llegar en cualquier orden.
  */
 export function useEspera(
-  households: readonly Esquemas['HouseholdSummary'][],
+  /** `undefined` mientras no se sepa: hasta entonces no se espera nada. */
+  households: readonly Esquemas['HouseholdSummary'][] | undefined,
   solicitudes: readonly Solicitud[],
 ): Espera {
   const [vistas, setVistas] = useState<Solicitud[]>([]);
   const pendientes = solicitudes.filter(({ status }) => status === 'PENDING');
-  const nuevas = pendientes.filter(({ id }) => !vistas.some((vista) => vista.id === id));
+  const esMio = ({ householdId }: Solicitud) => households?.some(({ id }) => id === householdId) ?? false;
+  // Pendiente de un hogar que ya es tuyo: la lista guardada es vieja, y no estabas esperando.
+  const nuevas = pendientes.filter(
+    (solicitud) =>
+      households !== undefined && !esMio(solicitud) && !vistas.some(({ id }) => id === solicitud.id),
+  );
   if (nuevas.length > 0) setVistas([...vistas, ...nuevas]);
 
   const seVio = ({ id }: Solicitud) => vistas.some((vista) => vista.id === id);
@@ -40,12 +46,16 @@ export function useEspera(
     (solicitud, orden) => solicitud.status === 'REJECTED' && (orden === 0 || seVio(solicitud)),
   );
   return {
-    pendientes,
-    aceptada: vistas.find(({ householdId }) => households.some(({ id }) => id === householdId)),
+    pendientes: pendientes.filter((solicitud) => !esMio(solicitud)),
+    aceptada: vistas.find(esMio),
     rechazada,
     rechazoNuevo: rechazada !== undefined && seVio(rechazada),
   };
 }
+
+/** Si queda algo por saber: alguna sin respuesta, o un rechazo que es lo último que pasó. */
+export const hayQueVer = (solicitudes: readonly Solicitud[]) =>
+  solicitudes[0]?.status === 'REJECTED' || solicitudes.some(({ status }) => status === 'PENDING');
 
 /** Repetirla es seguro. Que ya estuviera resuelta no es un fallo: la lista fresca dirá cómo. */
 export async function retirarSolicitud(joinRequestId: string): Promise<'retirada' | 'ya resuelta'> {

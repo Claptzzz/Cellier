@@ -287,6 +287,16 @@ parece pasar sin probarlo. Hay que tocar con el dedo o crear una pantalla tácti
 - **Que te aceptaron lo dice `/me`** (`waiting.ts`), y la pantalla no salta: aparece «Entrar a…». Al
   ver una aceptación nueva se piden los hogares antes de entregar la lista de solicitudes, para no
   enseñar ni un momento «no tienes un hogar».
+- **Se cambia de hogar desde su nombre** (`household-switcher.tsx`), que abre la hoja «Tus hogares».
+  Esa pantalla no sondea: puede quedarse abierta horas. El sondeo está en `/requests`, que es la sala
+  de espera de quien ya tiene algún hogar.
+- **«Solicitudes enviadas» sale si hay alguna pendiente o si la última fue rechazada**; si no, un
+  rechazo haría desaparecer la solicitud sin explicarlo.
+- **Con una hoja abierta, `BehindSheet` esconde el resto al lector de pantalla** y el foco pasa a su
+  título. gorhom no hace ninguna de las dos: TalkBack recorría la pantalla tapada y no llegaba a la
+  hoja. Lo hace `BottomSheet`, así que las hojas nuevas no tienen que hacer nada.
+- **La hoja se pinta fuera de la navegación** (el proveedor de gorhom está en la raíz): lo que
+  necesite `useIsFocused` va en el componente que la abre, no dentro.
 - **Tras crear o pedir ingreso, `irALaEntrada`** vacía la pila, para que «atrás» salga de la app.
 - **`Screen` lleva `KeyboardAvoidingView`:** Android ya no encoge la ventana al abrir el teclado, y
   con la fuente grande tapaba el botón sin poder desplazarse hasta él.

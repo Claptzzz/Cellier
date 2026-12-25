@@ -18,7 +18,9 @@ import { CreateHousehold } from './create-household';
 import { Entry } from './entry';
 import { HouseholdGate } from './household-gate';
 import { HouseholdHome } from './household-home';
+import { AnotherHousehold } from './another-household';
 import { JoinHousehold } from './join-household';
+import { SentRequests } from './sent-requests';
 
 type Esquemas = components['schemas'];
 type Hogar = Esquemas['HouseholdSummary'];
@@ -26,6 +28,9 @@ type Respuesta = { status: number; body: unknown };
 type Ruta = Respuesta | 'sin red' | ((cuerpo: unknown) => Respuesta | 'sin red' | Promise<Respuesta>);
 
 jest.mock('@/components/ui/toast', () => ({ showToast: jest.fn() }));
+jest.mock('@/components/ui/bottom-sheet', () => ({
+  BottomSheet: ({ open, children }: { open: boolean; children: unknown }) => (open ? children : null),
+}));
 
 const AVISO = 'No existe ese hogar, o ya no perteneces a él.';
 const hogar = (id: string, name: string, role: Hogar['role'] = 'MEMBER'): Hogar => ({
@@ -122,6 +127,8 @@ async function abrir(initialUrl = '/') {
       'h/[householdId]/home': HouseholdHome,
       create: CreateHousehold,
       join: JoinHousehold,
+      another: AnotherHousehold,
+      requests: SentRequests,
     },
     { initialUrl },
   ));
@@ -730,5 +737,158 @@ describe('la sala de espera', () => {
     };
     await pulsar('Retirar solicitud');
     expect(screen.getByText('Todavía no tienes un hogar')).toBeTruthy();
+  });
+});
+
+describe('cambiar de hogar', () => {
+  const MIAS = '/api/v1/join-requests/mine';
+  const TERCERO = hogar('playa', 'Casa de la playa');
+  const abrirHoja = (nombre = 'Casa Rivas') => pulsar(`${nombre}. Cambiar de hogar`);
+  const elegir = async (name: RegExp) => {
+    await fireEvent.press(screen.getByRole('radio', { name }));
+    await asentar();
+  };
+  const pasar = async (ms: number) => {
+    await act(() => jest.advanceTimersByTimeAsync(ms));
+    await asentar();
+  };
+  const pidio = (ruta: string) => pedidas.filter((p) => p === ruta).length;
+  let dicho: jest.SpyInstance;
+  beforeEach(() => {
+    dicho = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear();
+  });
+
+  test('la hoja lista tus hogares y marca solo el abierto', async () => {
+    await abrir('/h/rivas/home');
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    await abrirHoja();
+    const filas = screen.getAllByRole('radio');
+    expect(filas.map((f) => f.props.accessibilityLabel as string)).toEqual([
+      'Casa Rivas. 2 personas · eres miembro',
+      'Depa Ñuñoa. 2 personas · lo administras',
+    ]);
+    expect(filas.map((f) => (f.props.accessibilityState as { checked: boolean }).checked)).toEqual([
+      true,
+      false,
+    ]);
+    expect(screen.getAllByTestId('icon-check', { includeHiddenElements: true })).toHaveLength(1);
+  });
+
+  test('cambia, lo dice, «atrás» no vuelve al anterior y al reabrir sigue ahí', async () => {
+    await abrir();
+    expect(ruta()).toBe('/h/rivas/home');
+    await abrirHoja();
+    await elegir(/^Depa/);
+    expect(ruta()).toBe('/h/depa/home');
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(router.canGoBack()).toBe(false);
+    await pasar(1_000);
+    expect(dicho.mock.calls).toEqual([['Ahora estás en Depa Ñuñoa.']]);
+    cliente.clear();
+    await abrir();
+    expect(ruta()).toBe('/h/depa/home');
+  });
+
+  test('tocar el que ya está abierto solo cierra la hoja', async () => {
+    await abrir('/h/rivas/home');
+    await abrirHoja();
+    await elegir(/^Casa Rivas/);
+    expect(ruta()).toBe('/h/rivas/home');
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    await pasar(1_000);
+    expect(dicho).not.toHaveBeenCalled();
+  });
+
+  test('al abrirla vuelve a pedir la lista: un hogar nuevo aparece', async () => {
+    await abrir('/h/rivas/home');
+    servidor['/api/v1/me'] = perfil('ana', RIVAS, DEPA, TERCERO);
+    await abrirHoja();
+    expect(screen.getByRole('radio', { name: /^Casa de la playa/ })).toBeTruthy();
+  });
+
+  test('desde la hoja se llega a crear y a unirse', async () => {
+    await abrir('/h/rivas/home');
+    await abrirHoja();
+    await pulsar('Crear o unirse a otro hogar');
+    expect(ruta()).toBe('/another');
+    await pulsar('Unirse con un código');
+    expect(ruta()).toBe('/join');
+    await pulsar('Volver');
+    await pulsar('Crear un hogar');
+    expect(ruta()).toBe('/create');
+    await pulsar('Volver');
+    await pulsar('Volver');
+    expect(ruta()).toBe('/h/rivas/home');
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+  });
+
+  test.each([
+    ['PENDING', true],
+    ['REJECTED', true],
+    ['APPROVED', false],
+    ['CANCELLED', false],
+  ])('«Solicitudes enviadas» con una %s: %s', async (status, sale) => {
+    servidor[MIAS] = ok([pedida(status, 's', 'playa', 'Casa de la playa')]);
+    await abrir('/h/rivas/home');
+    await abrirHoja();
+    const boton = screen.queryByRole('button', { name: 'Solicitudes enviadas' });
+    expect(boton !== null).toBe(sale);
+    expect(screen.queryByText(/No pudimos comprobar/)).toBeNull();
+  });
+
+  test('si no se pudieron cargar las solicitudes, lo dice', async () => {
+    servidor[MIAS] = { status: 500, body: {} };
+    await abrir('/h/rivas/home');
+    await abrirHoja();
+    expect(screen.getByText(/No pudimos comprobar si tienes solicitudes/)).toBeTruthy();
+  });
+
+  test('el hogar abierto no sondea; la pantalla de solicitudes sí', async () => {
+    servidor[MIAS] = ok([pedida('PENDING', 's', 'playa', 'Casa de la playa')]);
+    await abrir('/h/rivas/home');
+    pedidas = [];
+    await pasar(60_000);
+    expect(pidio(MIAS)).toBe(0);
+    await abrirHoja();
+    await pulsar('Solicitudes enviadas');
+    expect(ruta()).toBe('/requests');
+    expect(screen.getByText(/aparecerá en «Tus hogares»/)).toBeTruthy();
+    pedidas = [];
+    await pasar(16_000);
+    expect(pidio(MIAS)).toBe(1);
+
+    servidor['/api/v1/me'] = perfil('ana', RIVAS, DEPA, TERCERO);
+    servidor['/api/v1/households/playa'] = detalle(TERCERO);
+    servidor[MIAS] = ok([pedida('APPROVED', 's', 'playa', 'Casa de la playa')]);
+    await pasar(16_000);
+    expect(ruta()).toBe('/requests');
+    expect(dicho.mock.calls).toEqual([['Te aceptaron en Casa de la playa. Ya puedes entrar.']]);
+    await pulsar('Entrar a Casa de la playa');
+    expect(ruta()).toBe('/h/playa/home');
+    expect(router.canGoBack()).toBe(false);
+  });
+
+  test('retirar la última deja la pantalla diciendo que no hay ninguna', async () => {
+    servidor[MIAS] = ok([pedida('PENDING', 's', 'playa', 'Casa de la playa')]);
+    servidor['DELETE /api/v1/join-requests/s'] = () => {
+      servidor[MIAS] = ok([pedida('CANCELLED', 's', 'playa', 'Casa de la playa')]);
+      return { status: 204, body: null };
+    };
+    await abrir('/requests');
+    await pulsar('Retirar solicitud');
+    expect(screen.getByText('No tienes solicitudes esperando respuesta.')).toBeTruthy();
+  });
+
+  test('sin poder cargarlas, no dice que no hay ninguna', async () => {
+    servidor[MIAS] = { status: 500, body: {} };
+    await abrir('/requests');
+    expect(screen.getByText('No pudimos cargar tus solicitudes.')).toBeTruthy();
+    expect(screen.queryByText(/No tienes solicitudes/)).toBeNull();
+  });
+
+  test('una lista vieja, pendiente de un hogar que ya es tuyo, no te retiene en la entrada', async () => {
+    cliente.setQueryData(['solicitudes'], [pedida('PENDING')]);
+    await abrir();
+    expect(ruta()).toBe('/h/rivas/home');
   });
 });

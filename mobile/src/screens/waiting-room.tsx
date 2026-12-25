@@ -2,12 +2,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { useAnunciar } from '@/components/ui/announce';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { showToast } from '@/components/ui/toast';
 import { recordarHogar } from '@/household/last';
 import { CLAVE_SOLICITUDES } from '@/household/queries';
-import { marcarRetirada, retirarSolicitud, type Solicitud } from '@/household/waiting';
+import { type Espera, marcarRetirada, retirarSolicitud, type Solicitud } from '@/household/waiting';
 import { useServidor } from '@/server/wake';
 import { espacio } from '@/theme/tokens';
 
@@ -45,10 +46,12 @@ function Pendiente({ solicitud }: { solicitud: Solicitud }) {
 export function WaitingRoom({
   pendientes,
   sinNoticias,
+  nota = 'Puedes cerrar la app. Al volver verás si te respondieron.',
 }: {
   pendientes: Solicitud[];
   /** La última consulta falló: lo que se ve puede ser viejo. */
   sinNoticias: boolean;
+  nota?: string;
 }) {
   const servidor = useServidor();
   return (
@@ -62,8 +65,28 @@ export function WaitingRoom({
       <Text tone="textMuted">
         {sinNoticias && servidor === 'listo'
           ? 'No pudimos comprobar si te respondieron. Lo intentaremos otra vez en unos segundos.'
-          : 'Puedes cerrar la app. Al volver verás si te respondieron.'}
+          : nota}
       </Text>
+    </View>
+  );
+}
+
+/** La respuesta llega sola, sin que nadie toque nada: hay que decirla. */
+export function useAnunciarRespuesta({ aceptada, rechazada, rechazoNuevo }: Espera): void {
+  useAnunciar(
+    aceptada
+      ? `Te aceptaron en ${aceptada.householdName}. Ya puedes entrar.`
+      : rechazoNuevo && `No aceptaron tu solicitud para entrar a ${rechazada?.householdName}.`,
+  );
+}
+
+export function Rejected({ solicitud }: { solicitud: Solicitud }) {
+  return (
+    <View style={styles.bloque}>
+      <Text variant="enfasis" accessibilityRole="header">
+        No aceptaron tu solicitud
+      </Text>
+      <Text tone="textMuted">{`Quien administra ${solicitud.householdName} la rechazó.`}</Text>
     </View>
   );
 }
@@ -83,6 +106,8 @@ export function Accepted({ userId, solicitud }: { userId: string; solicitud: Sol
         label={`Entrar a ${householdName}`}
         onPress={() => {
           recordarHogar(userId, householdId);
+          // Sin dejar debajo el hogar en el que estabas.
+          if (router.canDismiss()) router.dismissAll();
           router.replace({ pathname: '/h/[householdId]/home', params: { householdId } });
         }}
       />

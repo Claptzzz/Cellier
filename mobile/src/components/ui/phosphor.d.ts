@@ -2,6 +2,7 @@ export {
   ArrowLeftIcon,
   ArrowSquareOutIcon,
   ArrowsClockwiseIcon,
+  CaretDownIcon,
   CheckIcon,
   CopyIcon,
   InfoIcon,
