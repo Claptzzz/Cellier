@@ -1,4 +1,4 @@
-import { Redirect } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { abrirWeb } from '@/api/web';
@@ -20,6 +20,7 @@ import { AvisoServidor } from './server-status';
  * las solicitudes ya cargados.
  */
 export function Entry() {
+  const router = useRouter();
   const yo = useYo();
   const inicial = yo.data ? hogarInicial(yo.data) : null;
   const solicitudes = useMisSolicitudes(yo.data !== undefined && inicial === null);
@@ -45,13 +46,25 @@ export function Entry() {
                 ? `Pediste entrar a ${pendiente.householdName}. Quien lo administra tiene que aceptarte.`
                 : 'Crea el tuyo, o entra en uno que ya existe con su código.'}
             </Text>
-            <Button
-              link
-              label={pendiente ? 'Ver la solicitud en la web' : 'Crear o unirse en la web'}
-              variant={pendiente ? 'secondary' : 'primary'}
-              icon="arrow-square-out"
-              onPress={() => abrirWeb(pendiente ? '/onboarding/pending' : '/onboarding')}
-            />
+            {pendiente ? (
+              <Button
+                link
+                variant="secondary"
+                label="Ver la solicitud en la web"
+                icon="arrow-square-out"
+                onPress={() => abrirWeb('/onboarding/pending')}
+              />
+            ) : (
+              <>
+                <Button block label="Crear un hogar" onPress={() => router.push('/create')} />
+                <Button
+                  block
+                  variant="secondary"
+                  label="Unirse con un código"
+                  onPress={() => router.push('/join')}
+                />
+              </>
+            )}
           </View>
         ) : yo.isError ? (
           <LoadError message="No pudimos cargar tus hogares." onRetry={() => void yo.refetch()} />

@@ -4,6 +4,7 @@ import { api } from '@/api/client';
 import { unwrap } from '@/api/error';
 
 export const CLAVE_YO = ['me'];
+export const CLAVE_SOLICITUDES = ['solicitudes'];
 
 /** El perfil trae los hogares, y es la única fuente que dice a cuáles perteneces. */
 export const useYo = () =>
@@ -19,7 +20,7 @@ export const useHogar = (householdId: string) =>
 /** Una `APPROVED` no prueba que sigas en el hogar: sobrevive a una expulsión. Eso lo dice `useYo`. */
 export const useMisSolicitudes = (enabled: boolean) =>
   useQuery({
-    queryKey: ['solicitudes'],
+    queryKey: CLAVE_SOLICITUDES,
     queryFn: () => unwrap(api.GET('/api/v1/join-requests/mine')),
     enabled,
   });

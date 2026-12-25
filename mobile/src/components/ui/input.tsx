@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
 
 import { useTheme } from '@/theme/theme';
 import { espacio, familia, radio, TACTO, tamano } from '@/theme/tokens';
 
+import { useAnunciar } from './announce';
 import { Icon } from './icon';
 import { Text } from './text';
 
@@ -33,12 +34,13 @@ export function Input({
 }: InputProps) {
   const { colores } = useTheme();
   const [enfocado, setEnfocado] = useState(false);
+  const id = useId();
+  useAnunciar(error);
   const nombre = required ? label : `${label} (opcional)`;
 
   return (
     <View style={styles.grupo}>
-      {/* El campo ya se anuncia con este nombre: leerlo dos veces sería ruido. */}
-      <Text variant="etiqueta" importantForAccessibility="no">
+      <Text variant="etiqueta" nativeID={id}>
         {label}
         {!required && (
           <Text variant="nota" tone="textMuted">
@@ -64,6 +66,8 @@ export function Input({
         <TextInput
           {...campo}
           accessibilityLabel={nombre}
+          // Vacío, TalkBack dice el ejemplo en vez de accessibilityLabel. Con esto dice la etiqueta.
+          accessibilityLabelledBy={id}
           accessibilityHint={error ?? hint}
           accessibilityState={{ disabled }}
           editable={!disabled}
@@ -85,12 +89,7 @@ export function Input({
         <View style={styles.error}>
           {/* Sin el icono, en gris un error y una pista son la misma línea. */}
           <Icon name="warning-circle" size={16} tone="danger" />
-          <Text
-            variant="nota"
-            tone="danger"
-            accessibilityLiveRegion="polite"
-            style={styles.errorTexto}
-          >
+          <Text variant="nota" tone="danger" style={styles.errorTexto}>
             {error}
           </Text>
         </View>

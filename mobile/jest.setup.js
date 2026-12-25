@@ -9,7 +9,12 @@ jest.mock('expo-sqlite/kv-store', () => {
     __esModule: true,
     default: {
       getItemSync: jest.fn((clave) => datos.get(clave) ?? null),
-      setItem: jest.fn(async (clave, valor) => void datos.set(clave, valor)),
+      // Tarda, como el de verdad: quien lee justo después todavía ve lo anterior.
+      setItem: jest.fn(async (clave, valor) => {
+        for (let vuelta = 0; vuelta < 200; vuelta++) await null;
+        datos.set(clave, valor);
+      }),
+      setItemSync: jest.fn((clave, valor) => void datos.set(clave, valor)),
       clearSync: () => datos.clear(),
     },
   };
@@ -21,6 +26,7 @@ jest.mock('expo-secure-store', () => ({
   setItemAsync: jest.fn(async (clave, valor) => void globalThis.almacenSeguro.set(clave, valor)),
   deleteItemAsync: jest.fn(async (clave) => void globalThis.almacenSeguro.delete(clave)),
 }));
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock('expo-haptics', () => ({
   AndroidHaptics: { Segment_Tick: 'segment-tick' },
   performAndroidHapticsAsync: jest.fn(async () => {}),
