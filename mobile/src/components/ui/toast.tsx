@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 import { toast, Toaster } from 'sonner-native';
 
 import { useTheme } from '@/theme/theme';
@@ -83,6 +83,8 @@ export function showToast(tone: ToastTone, aviso: Aviso): void {
     id,
     duration: TONOS[tone].ms,
   });
+  // sonner-native no anuncia nada, y una región viva dentro del aviso tampoco se oyó en el teléfono.
+  AccessibilityInfo.announceForAccessibility([aviso.title, aviso.detail].filter(Boolean).join('. '));
 }
 let contador = 0;
 

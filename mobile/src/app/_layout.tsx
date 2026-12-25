@@ -26,6 +26,7 @@ function Pantallas() {
     >
       <Stack.Protected guard={sesion === 'abierta'}>
         <Stack.Screen name="index" />
+        <Stack.Screen name="h/[householdId]" />
       </Stack.Protected>
       <Stack.Protected guard={sesion === 'cerrada'}>
         <Stack.Screen name="login" />

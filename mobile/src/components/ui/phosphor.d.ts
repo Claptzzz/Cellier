@@ -1,10 +1,12 @@
 export {
+  ArrowSquareOutIcon,
   ArrowsClockwiseIcon,
   CheckIcon,
   InfoIcon,
   MinusIcon,
   PackageIcon,
   PlusIcon,
+  ShareNetworkIcon,
   TrashIcon,
   TrayIcon,
   WarningIcon,

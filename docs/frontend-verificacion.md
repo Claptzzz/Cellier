@@ -87,6 +87,22 @@ cada elemento, y a este ancho cuenta como salido el texto con puntos suspensivos
 debajo de 200 se pide el de tipo icono. Google ya lo nombra «Acceder con Google», su texto
 oficial. No se le pone otra etiqueta alrededor: el lector de pantalla lo anunciaría dos veces.
 
+## Deuda: dos fallos de la web con las solicitudes de ingreso
+
+Encontrados el 2026-12-25 leyendo el código para M2; no se han reproducido en el navegador. La app
+móvil ya los evita. En la web van en un PR aparte, después de M2.
+
+1. **Una solicitud aceptada ofrece «Entrar» aunque ya no seas miembro.** `APPROVED` cuenta lo que
+   pasó, no si sigues en el hogar: sobrevive a una expulsión
+   ([reglas de hogares](reglas-hogares.md)). `pending-requests-page.ts` pinta el botón con solo ese
+   estado, y al pulsarlo `householdGuard` te saca. **Arreglo:** ofrecerlo solo si el hogar está en
+   la lista del perfil; si no, decir que ya no perteneces a él.
+2. **Si falla la carga de las solicitudes, se tratan como si no hubiera ninguna.** El `catchError`
+   de `reload()`, en `my-join-requests.service.ts`, guarda `[]`. Quien espera respuesta acaba en
+   «Empecemos por tu hogar», como si su solicitud se hubiera perdido, y su pantalla dice «Todavía no
+   has pedido entrar a ningún hogar». **Arreglo:** guardar el fallo como un estado propio, con
+   «Reintentar». Es otra vez confundir «vacío» con «todavía no lo sé».
+
 ## Idea: que el recorrido detecte controles sin efecto
 
 `verify-reachability` comprueba que toda **pantalla** tenga camino, no que todo **control**

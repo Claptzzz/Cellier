@@ -1,12 +1,14 @@
 // Icono a icono y no desde la raíz del paquete, que arrastraría más de mil al bundle. Es JS y no
 // TS porque la fuente de Phosphor no pasa nuestro TypeScript estricto. Los tipos, en
 // phosphor.d.ts: un icono nuevo necesita su línea en los dos archivos.
+export { ArrowSquareOutIcon } from 'phosphor-react-native/src/icons/ArrowSquareOut';
 export { ArrowsClockwiseIcon } from 'phosphor-react-native/src/icons/ArrowsClockwise';
 export { CheckIcon } from 'phosphor-react-native/src/icons/Check';
 export { InfoIcon } from 'phosphor-react-native/src/icons/Info';
 export { MinusIcon } from 'phosphor-react-native/src/icons/Minus';
 export { PackageIcon } from 'phosphor-react-native/src/icons/Package';
 export { PlusIcon } from 'phosphor-react-native/src/icons/Plus';
+export { ShareNetworkIcon } from 'phosphor-react-native/src/icons/ShareNetwork';
 export { TrashIcon } from 'phosphor-react-native/src/icons/Trash';
 export { TrayIcon } from 'phosphor-react-native/src/icons/Tray';
 export { WarningIcon } from 'phosphor-react-native/src/icons/Warning';
