@@ -233,7 +233,8 @@ y su Postgres efímero, y tardan algo más de un minuto porque esperan los 60 s 
 corre el CI: allí la ventana la cubre `RefreshTokenGraceIntegrationTest`.
 
 ```bash
-# Desde la raíz, con el JAR ya compilado y JDK 25
+# Desde la raíz, con JDK 25. Compila antes: un JAR viejo no sabe proteger la base
+(cd backend && ./mvnw -q package -DskipTests)
 docker compose -f docker-compose.e2e.yml up -d --wait
 # Las variables van escritas porque el backend lee el .env de la raíz, que apunta a otra base
 DB_HOST=localhost DB_PORT=5555 DB_NAME=cellier_e2e DB_USER=cellier DB_PASSWORD=cellier \
@@ -241,6 +242,10 @@ DB_HOST=localhost DB_PORT=5555 DB_NAME=cellier_e2e DB_USER=cellier DB_PASSWORD=c
 # En otra terminal, en mobile/
 npm run test:backend
 ```
+
+**Si la base no es la efímera, no se escribe nada:** el backend no arranca con el perfil `test`, y
+`test:backend` aborta si el backend no lo confirma. La efímera se reconoce por un ajuste con el que
+arranca su Postgres (`cellier.efimera=on`), no por el nombre ni el puerto.
 
 ### Probar con TalkBack desde `adb`
 

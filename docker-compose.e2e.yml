@@ -8,6 +8,9 @@ services:
   postgres-e2e:
     image: postgres:16-alpine
     container_name: cellier-postgres-e2e
+    # La marca que distingue a esta base de cualquier otra. Sin ella, el backend con el perfil
+    # `test` se niega a arrancar: ver EphemeralDatabase.java. No la pongas en otra base.
+    command: postgres -c cellier.efimera=on
     environment:
       POSTGRES_DB: cellier_e2e
       POSTGRES_USER: cellier
