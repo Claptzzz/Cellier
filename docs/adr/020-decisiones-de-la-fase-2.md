@@ -98,6 +98,12 @@ la decisión tiene que quedar escrita.
    compile para iOS hay que escribir la parte nativa con el SDK de Google para iOS, detrás de la
    misma interfaz de JavaScript, y crear su cliente OAuth.
 
+   **El botón no usa Google Sans.** La
+   [guía de marca](https://developers.google.com/identity/branding-guidelines) la pide, pero el
+   archivo pesa 2,1 MB (`@expo-google-fonts/google-sans` 0.4.5, peso medio) y serviría para un solo
+   texto. Usamos Geist Medium, que ya está en la app, con el tamaño de la guía (14/20). El logo, sus
+   colores y los del botón sí son los suyos. Se revisa si Google lo exige al verificar la app.
+
 ## Consecuencias
 
 1. **No hay coste de builds en la nube, pero cada persona necesita el SDK de Android y un

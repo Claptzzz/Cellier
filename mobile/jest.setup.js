@@ -26,6 +26,10 @@ jest.mock('expo-haptics', () => ({
   performAndroidHapticsAsync: jest.fn(async () => {}),
 }));
 jest.mock('./src/theme/navigation-bar', () => ({ setNavigationBarIconsDark: jest.fn() }));
+jest.mock('./src/session/google', () => ({
+  elegirCuenta: jest.fn(async () => 'token-de-google'),
+  olvidarCuenta: jest.fn(async () => {}),
+}));
 jest.mock('expo-system-ui', () => ({ setBackgroundColorAsync: jest.fn(async () => {}) }));
 // Prepara el runtime nativo de los gestos, que en Jest no existe. Se usa su propia variante web.
 jest.mock('react-native-gesture-handler/lib/module/handlers/gestures/installUIRuntimeBindings', () =>

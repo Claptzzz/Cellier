@@ -107,6 +107,40 @@ test('dentro de la ventana, el refresh repetido recupera el mismo par', async ()
   expect(app.sesion.leerSesion()).toBe('abierta');
 });
 
+describe('cerrar sesión revoca el refresh token en el servidor', () => {
+  // Preguntar por un token revocado cierra las demás sesiones: por eso es lo último del test.
+  const refrescar = async (refreshToken: string) =>
+    (await publicar('/api/v1/auth/refresh', { refreshToken })).status;
+
+  test('con red, en el momento', async () => {
+    const { sesion } = abrirApp();
+    await sesion.abrirSesion(await entrar(correo('cierre')));
+    const { refreshToken } = guardado();
+    await sesion.cerrarSesion();
+    await sesion.revocarPendientes();
+    expect(almacen.size).toBe(0);
+    expect(await refrescar(refreshToken)).toBe(401);
+  });
+
+  test('sin red, en el siguiente arranque con red', async () => {
+    const { sesion } = abrirApp();
+    await sesion.abrirSesion(await entrar(correo('cierre-sin-red')));
+    const { refreshToken } = guardado();
+    globalThis.fetch = () => Promise.reject(new TypeError('Network request failed'));
+    try {
+      await sesion.cerrarSesion();
+      await sesion.revocarPendientes();
+    } finally {
+      globalThis.fetch = fetchDeVerdad;
+    }
+    expect([...almacen.keys()]).toEqual(['cellier.revocaciones']);
+
+    await abrirApp().sesion.revocarPendientes();
+    expect(almacen.size).toBe(0);
+    expect(await refrescar(refreshToken)).toBe(401);
+  });
+});
+
 test('fuera de la ventana cierra la familia, y la app vuelve al login', async () => {
   const email = correo('fuera');
   const otroDispositivo = await entrar(email);
