@@ -83,6 +83,21 @@ la decisión tiene que quedar escrita.
    `infra/desplegar.sh`. Hay una sola revisión, que cada despliegue reemplaza. El detalle
    está en [infra/README.md](../../infra/README.md).
 
+10. **Inicio de sesión con Google: módulo nativo propio sobre Credential Manager** (añadida el
+   2026-12-25). Es la biblioteca vigente de Google (`androidx.credentials` y `googleid`), y lo que
+   la app necesita de ella cabe en un archivo de Kotlin. Lo que se descartó:
+   - `@react-native-google-signin/google-signin`, la versión gratuita: en Android va sobre el SDK
+     antiguo de Google, obsoleto. Credential Manager solo está en la de pago.
+   - `react-native-nitro-google-signin`: usa Credential Manager, pero añade otro runtime nativo
+     (Nitro) y unas 1.800 líneas de Kotlin para un botón. Es la alternativa si el módulo propio
+     diera problemas.
+   - `react-native-credentials-manager`: sigue en 0.x y depende de una versión alfa de
+     `androidx.credentials`.
+
+   **iOS necesitará su equivalente.** Credential Manager solo existe en Android: el día que se
+   compile para iOS hay que escribir la parte nativa con el SDK de Google para iOS, detrás de la
+   misma interfaz de JavaScript, y crear su cliente OAuth.
+
 ## Consecuencias
 
 1. **No hay coste de builds en la nube, pero cada persona necesita el SDK de Android y un
