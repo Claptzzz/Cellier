@@ -26,12 +26,14 @@ le_importa() {
     contrato:.github/excepciones-contrato/*) return 0 ;;
     contrato:.github/scripts/comparar-contrato.sh | contrato:.github/scripts/probar-comparador.sh) return 0 ;;
     frontend:frontend/*) return 0 ;;
+    # design-system.md: un test compara con el los colores de la app.
+    mobile:mobile/* | mobile:docs/openapi.json | mobile:docs/design-system.md) return 0 ;;
   esac
   return 1
 }
 
 case $job in
-  backend | contrato | frontend) ;;
+  backend | contrato | frontend | mobile) ;;
   *)
     echo "::error::detectar-cambios.sh no conoce el job '$job'." >&2
     exit 2

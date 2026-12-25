@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "Cellier",
+    "slug": "cellier",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "cellier",
+    "userInterfaceStyle": "automatic",
+    "platforms": ["android"],
+    "android": {
+      "package": "io.github.claptzzz.cellier",
+      "versionCode": 1
+    },
+    "plugins": ["expo-router", "expo-dev-client", "expo-system-ui"]
+  }
+}

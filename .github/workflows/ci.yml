@@ -213,3 +213,61 @@ jobs:
             exit 1
           fi
           echo "El client id esta en el bundle."
+
+  mobile:
+    name: Mobile · tipos, lint y tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Hace falta la historia para comparar con la base, no solo la punta.
+          fetch-depth: 0
+
+      - name: Detectar cambios
+        id: cambios
+        uses: ./.github/actions/cambios
+        with:
+          job: mobile
+
+      - name: Preparar Node
+        if: steps.cambios.outputs.correr != 'false'
+        uses: actions/setup-node@v7
+        with:
+          # La misma que el job frontend.
+          node-version: '26.7.0'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Instalar dependencias
+        if: steps.cambios.outputs.correr != 'false'
+        working-directory: mobile
+        run: npm ci
+
+      # Regla 20: los tipos de la API se generan, no se escriben. Si cambio docs/openapi.json
+      # y nadie regenero, el movil estaria compilando contra una API que ya no existe.
+      - name: Comprobar que los tipos de la API estan al dia
+        if: steps.cambios.outputs.correr != 'false'
+        working-directory: mobile
+        run: |
+          if ! npm run api:check; then
+            echo "::error file=mobile/src/api/schema.d.ts::Los tipos no coinciden con docs/openapi.json."
+            echo "Ejecuta npm run api:gen en mobile/ y sube el archivo que regenera."
+            exit 1
+          fi
+
+      - name: Typecheck
+        if: steps.cambios.outputs.correr != 'false'
+        working-directory: mobile
+        run: npm run typecheck
+
+      - name: Lint
+        if: steps.cambios.outputs.correr != 'false'
+        working-directory: mobile
+        run: npm run lint
+
+      - name: Tests
+        if: steps.cambios.outputs.correr != 'false'
+        working-directory: mobile
+        run: npm test
