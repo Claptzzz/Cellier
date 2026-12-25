@@ -25,7 +25,7 @@ base=$(git rev-parse HEAD)
 # comprobar <descripcion> <base> <jobs que corren>
 comprobar() {
   local job esperado salida
-  for job in backend contrato frontend; do
+  for job in backend contrato frontend mobile; do
     esperado=false
     if [[ " $3 " == *" $job "* ]]; then esperado=true; fi
     # Sin "| head": cerraria la tuberia antes de tiempo y daria fallos intermitentes.
@@ -53,23 +53,24 @@ caso() {
   comprobar "$descripcion" "$base" "$jobs"
 }
 
-todos="backend contrato frontend"
-caso 'solo mobile' '' mobile/a.ts
+todos="backend contrato frontend mobile"
+caso 'solo mobile' 'mobile' mobile/a.ts
 caso 'solo documentacion' '' docs/arquitectura.md README.md
 caso 'solo backend' 'backend' backend/A.java
 caso 'solo frontend' 'frontend' frontend/a.ts
-caso 'la especificacion' 'backend contrato' docs/openapi.json
+caso 'el sistema de diseno' 'mobile' docs/design-system.md
+caso 'la especificacion' 'backend contrato mobile' docs/openapi.json
 caso 'una excepcion al contrato' 'contrato' .github/excepciones-contrato/x.txt
 caso 'el workflow de CI' "$todos" .github/workflows/ci.yml
-caso 'mobile y backend' 'backend' mobile/a.ts backend/A.java
+caso 'mobile y backend' 'backend mobile' mobile/a.ts backend/A.java
 caso 'una ruta con tilde' 'backend' 'backend/ración.txt'
 caso 'un prefijo parecido' '' backend-viejo/A.java
 
 git reset -q --hard "$base"
 git mv backend/A.java mobile/A.java && git commit -qm mover
-comprobar 'mover un archivo fuera de backend' "$base" 'backend'
+comprobar 'mover un archivo de backend a mobile' "$base" 'backend mobile'
 
-caso 'preparacion: solo mobile' '' mobile/a.ts
+caso 'preparacion: solo mobile' 'mobile' mobile/a.ts
 comprobar 'sin base' '' "$todos"
 comprobar 'base inexistente' 0000000000000000000000000000000000000000 "$todos"
 posterior=$(git rev-parse HEAD)

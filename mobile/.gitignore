@@ -1,0 +1,18 @@
+node_modules/
+
+# Expo
+.expo/
+dist/
+expo-env.d.ts
+
+# Proyecto nativo: lo genera "expo prebuild" desde app.json. No se edita a mano.
+/android
+/ios
+.kotlin/
+
+# Firmas
+*.jks
+*.keystore
+
+*.tsbuildinfo
+coverage/

@@ -389,14 +389,15 @@ cada pull request**, con estos trabajos en paralelo:
 | **Backend** | `actions/setup-java` con Temurin 25 y caché de Maven, y `./mvnw -B -ntp verify` desde `backend/`. Después comprueba que `docs/openapi.json` está al día |
 | **Contrato** | Compara `docs/openapi.json` con el de la rama de destino y falla si hay un cambio incompatible ([política](docs/politica-compatibilidad-api.md)) |
 | **Frontend** | `actions/setup-node` con caché de npm sobre `frontend/package-lock.json`, y `npm ci`, `npm test` y `npm run build` desde `frontend/` |
+| **Mobile** | Desde `mobile/`: comprueba que los tipos generados coinciden con `docs/openapi.json`, y typecheck, lint y tests. No compila la app de Android |
 
 Son independientes a propósito: si el frontend falla, el resultado del backend sigue
 siendo útil.
 
 Todos arrancan siempre, y cada uno decide dentro si hay algo suyo que comprobar
 ([`detectar-cambios.sh`](.github/scripts/detectar-cambios.sh)). Si no lo hay, termina en verde
-en segundos y su resumen lo dice. Un cambio en `docs/openapi.json` dispara backend y contrato;
-uno en `ci.yml` o en el propio detector, todos. En `main` se compara con el último commit que
+en segundos y su resumen lo dice. Un cambio en `docs/openapi.json` dispara backend, contrato y
+mobile; uno en `ci.yml` o en el propio detector, todos. En `main` se compara con el último commit que
 CI dio por verde, no con el push anterior: así un fallo o una cancelación no quedan tapados por
 el siguiente merge. Si la base no se puede determinar, el trabajo corre entero.
 

@@ -12,17 +12,66 @@
 La fuente de verdad visual es `docs/design-system.md`; `cellier-mobile-design` la traslada a
 Android. Si se contradicen, manda el documento.
 
-## Pendiente de M0
+## Ponerla en marcha
+
+Hace falta Node 26, el **JDK 17** (no el 25 del backend) y el SDK de Android con
+`platform-tools`, `platforms/android-37.0`, `build-tools/37.0.0`, `ndk/27.1.12297006` y
+`cmake/3.22.1`. Gradle añade solo `build-tools/36.0.0`. No hace falta Android Studio. Con el teléfono por USB y la depuración activada:
+
+```bash
+export JAVA_HOME=~/Android/jdk-17 ANDROID_HOME=~/Android/Sdk
+export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
+
+cd mobile
+npm ci
+adb reverse tcp:8080 tcp:8080   # el localhost del teléfono pasa a ser el de este equipo
+npm run android                 # compila, instala y arranca Metro
+```
+
+El backend local tiene que estar corriendo en el 8080. Después de la primera vez basta con
+`npm start`, salvo que cambie una dependencia nativa o `app.json`.
+
+- **`android/` no se versiona ni se edita a mano:** lo genera Expo desde `app.json`.
+- **Xiaomi:** si la instalación falla con `INSTALL_FAILED_USER_RESTRICTED`, activa «Instalar vía
+  USB» en las opciones de desarrollador. A veces se desactiva sola.
+
+### La URL de la API
+
+`EXPO_PUBLIC_API_URL`, que se inlina al compilar: `.env.development` apunta al backend local y
+`.env.production`, a Azure. Para usar otra en tu máquina, crea `.env.local`, que no se versiona.
+Fuera de desarrollo la app exige `https`.
+
+## Comandos
+
+| Comando | Qué hace |
+|---|---|
+| `npm run api:gen` | Regenera `src/api/schema.d.ts` desde `docs/openapi.json` |
+| `npm run api:check` | Falla si ese archivo no está al día. Lo corre el CI |
+| `npm run typecheck` · `npm run lint` · `npm test` | Lo mismo que corre el job Mobile |
+
+**Una PR del backend que cambie `docs/openapi.json` tiene que incluir los tipos regenerados**
+(`npm run api:gen`), o el job Mobile sale en rojo.
+
+## Decisiones de M0
 
 - **Los campos opcionales de los tipos generados pueden faltar de verdad.** Los que vienen
   siempre están en `required`
   ([política de compatibilidad](../docs/politica-compatibilidad-api.md)).
-- **Hoja inferior: `@expo/ui` o `@gorhom/bottom-sheet`.** Se decide en la pasada 1 de M0, con
-  evidencia: en los tipos instalados de `@expo/ui` (`node_modules/@expo/ui/.../BottomSheet`,
-  versión de Jetpack Compose) comprobar si la hoja de Android acepta **color de fondo**,
-  **forma con radio 16** y **color del asa**. Si admite los tres con nuestros tokens, va
-  `@expo/ui`. Si falta cualquiera, `@gorhom/bottom-sheet`. Se anota aquí qué se encontró,
-  con la ruta del `.d.ts`.
+- **Toda llamada pasa por `unwrap`** (`src/api/error.ts`). `openapi-fetch` no lanza en un 4xx o
+  5xx, y TanStack Query daría la petición por buena.
+- **Sin `staleTime`:** al volver la app a primer plano todo se revalida (`src/query/focus.ts`),
+  porque otro miembro del hogar pudo consumir algo.
+- **`override` de TypeScript para `openapi-typescript`.** Declara `typescript@^5.x` y Expo 58 usa
+  la 6. Se comprobó que genera el mismo archivo con las dos. Se quita cuando admita la 6.
+- **`reanimated`, `worklets` y `gesture-handler` van declarados aunque nadie los importe
+  todavía.** Son peers de Expo Router sin versión: si no están aquí, npm instala la última, que no
+  es la del SDK 58, y el build nativo falla. `expo install --check` solo mira lo declarado.
+- **ESLint 9 y no 10:** `eslint-plugin-react` y `eslint-plugin-import`, que trae
+  `eslint-config-expo`, todavía no admiten la 10.
+- **Hoja inferior: `@gorhom/bottom-sheet`.** `@expo/ui` 58.2.1 admite color de fondo
+  (`containerColor`) y un asa propia, pero **no la forma**: falta en
+  `@expo/ui/build/jetpack-compose/ModalBottomSheet/index.d.ts` y `ModalBottomSheetView.kt`
+  tampoco la pasa a Compose, así que el radio 16 no se puede poner.
 
 ## Requisito de M1: despertar el servidor al abrir la app
 
