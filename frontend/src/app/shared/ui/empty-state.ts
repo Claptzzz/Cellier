@@ -12,7 +12,8 @@ import type { IconName } from './icon.data';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Icon],
   template: `
-    <div class="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+    <div class="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center
+                max-[256px]:px-0">
       <span
         class="flex h-12 w-12 items-center justify-center rounded-lg
                bg-surface-sunken text-text-muted">
@@ -29,7 +30,7 @@ import type { IconName } from './icon.data';
         </p>
       }
 
-      <div class="mt-2 empty:hidden"><ng-content /></div>
+      <div class="mt-2 max-w-full empty:hidden"><ng-content /></div>
     </div>
   `,
   styles: `:host { display: block; }`,

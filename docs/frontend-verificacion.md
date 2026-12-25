@@ -13,7 +13,7 @@ coló sin él, y varios cazaron bugs en código que ya había pasado revisión.
 |---|---|---|
 | `npx ng test --no-watch` | Lógica de servicios y guards | Siempre |
 | `scripts/verify-reachability.mjs` | Que toda pantalla tenga camino de navegación | **Siempre** |
-| `scripts/shots.mjs` | Matriz de capturas: 375 y 1440, claro y oscuro, sin desbordes | Cualquier cambio visual |
+| `scripts/shots.mjs` | Matriz de capturas: 375 y 1440, claro y oscuro, sin desbordes. A 188 (200 % de zoom), solo la despensa y `/dev/ui` | Cualquier cambio visual |
 | `scripts/verify-routing.mjs` | Redirecciones, guards y el 404 indistinguible | Rutas o guards |
 | `scripts/verify-startup.mjs` | Que ningún fallo de arranque deje la pantalla en blanco | Arranque de sesión |
 | `scripts/verify-member-menu.mjs` | Geometría del panel anclado en la última fila con scroll | `ui-menu` o listas con acciones |
@@ -58,6 +58,27 @@ tiempo. Quitarlas debería dejarlo en dos o tres minutos.
 
 Mientras tanto lleva una línea de progreso a stderr. No lo arregla: sólo evita que se mate
 creyendo que está colgado, que es lo que pasó la primera vez.
+
+## Deuda: pantallas que desbordan al 200 % de zoom
+
+`shots.mjs` solo medía el zoom en `/dev/ui`, y la despensa desbordaba 103 px sin que nadie lo
+viera. Ya la mide a 188 px. Al pasar las 66 escenas por ese ancho salieron otras, sin arreglar:
+
+| Pantalla | Desborde a 188 px | Qué se sale |
+|---|---|---|
+| Administrar hogar | 95 | «Aceptar» de cada solicitud; el menú de cada miembro |
+| Ajustes | 66 | «Salir del hogar» |
+| Editor de receta | 39 | «Quitar» de cada paso; «Cancelar» por la izquierda |
+| Login | 6 | el botón de Google, que es un iframe suyo |
+| Cabecera de la app, en todas | 0 | el nombre del hogar: solo cabe su inicial |
+| Nueva plantilla, modo cocina | 0 | «Cancelar» y «Siguiente» quedan cortados |
+
+Las filas con 0 son las que engañan: lo que se corta, lo que se sale por la izquierda o lo que
+queda dentro de un diálogo no ensancha la página, así que `scrollWidth` no lo ve. Al
+arreglarlas, añadir `ZOOM_200` a sus escenas en `shots.mjs`.
+
+El corte está en **256 px**, el ancho en el que el stepper deja de caber en una fila. Por debajo
+se **reorganiza**: el número arriba y los botones debajo, etiquetas y botones en dos líneas.
 
 ## Idea: que el recorrido detecte controles sin efecto
 

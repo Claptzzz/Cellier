@@ -55,13 +55,15 @@ const SKELETON_ROWS = 6;
 
       <!-- ============ FILTROS ============
            Pegados arriba: en una despensa larga, volver al buscador no debería costar un
-           scroll entero con el carro en la otra mano.
+           scroll entero con el carro en la otra mano. Salvo al 200% de zoom: ahí la barra
+           taparía media pantalla, así que se va con el scroll.
 
            No se pintan cuando no hay nada que filtrar. Un buscador sobre una despensa
            vacía no es neutro: ocupa el sitio de lo único que esa pantalla tiene que
            decir, y sugiere que lo que falta podría estar escondido detrás de un filtro. -->
       @if (showFilters()) {
-      <div class="sticky top-[var(--header-h)] z-30 flex flex-col gap-3 bg-surface pb-4 pt-2">
+      <div class="sticky top-[var(--header-h)] z-30 flex flex-col gap-3 bg-surface pb-4 pt-2
+                  max-[256px]:static">
         <ui-input
           label="Buscar en la despensa"
           type="search"
@@ -74,7 +76,7 @@ const SKELETON_ROWS = 6;
         <!-- Si en la despensa no hay ninguna categoría, el selector sólo podría ofrecer
              «Todas»: un control con una sola opción no es un filtro, es un adorno que
              ocupa la mitad del ancho que el orden sí aprovecha. -->
-        <div class="grid gap-3" [class.grid-cols-2]="hasCategories()">
+        <div class="grid gap-3 max-[256px]:grid-cols-1" [class.grid-cols-2]="hasCategories()">
           @if (hasCategories()) {
             <ui-select
               label="Categoría"

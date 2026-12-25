@@ -74,7 +74,7 @@ const SEARCH_DEBOUNCE_MS = 250;
             {{ savedLabel() }}
           </span>
 
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <ui-button
               variant="secondary"
               icon="list-checks"
@@ -175,7 +175,7 @@ const SEARCH_DEBOUNCE_MS = 250;
                 <!-- ml-auto: al envolverse, el control se va al borde derecho igual que en
                      la despensa. El mismo control en dos listas tiene que caer en el mismo
                      sitio, o la columna de cifras deja de existir al cambiar de pantalla. -->
-                <div class="ml-auto flex flex-none items-center gap-1">
+                <div class="ml-auto flex max-w-full flex-none flex-wrap items-center justify-end gap-1">
                   <ui-quantity-stepper
                     [value]="item.desiredQuantity"
                     [unit]="unitLabelOf(item)"
@@ -202,7 +202,7 @@ const SEARCH_DEBOUNCE_MS = 250;
         <p class="text-[15px] text-text">
           Los cambios en esta plantilla todavía no se han guardado. Si sales ahora se pierden.
         </p>
-        <div class="flex justify-end gap-2">
+        <div class="flex justify-end gap-2 max-[256px]:flex-wrap">
           <ui-button variant="secondary" (pressed)="resolveLeave(false)">Seguir editando</ui-button>
           <ui-button variant="danger" (pressed)="resolveLeave(true)">Salir sin guardar</ui-button>
         </div>

@@ -37,13 +37,15 @@ export interface QuantityChange {
   imports: [Icon],
   template: `
     <div
-      class="inline-flex max-w-full items-stretch rounded-md border border-border-strong bg-surface-raised"
+      class="inline-flex max-w-full items-stretch rounded-md border border-border-strong bg-surface-raised
+             max-[256px]:flex-wrap"
       role="group"
       [attr.aria-label]="label()">
 
       <button
         type="button"
         class="flex h-12 w-12 flex-none items-center justify-center rounded-l-md text-text
+               max-[256px]:flex-1 max-[256px]:rounded-tl-none
                transition-colors duration-150
                hover:bg-surface-sunken active:bg-surface-sunken
                focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent
@@ -58,12 +60,14 @@ export interface QuantityChange {
            de una fila de lista eso significa un stepper del ancho de la pantalla: el control
            deja de leerse como un control y la fila se va a 157px de alto.
 
-           Encoger sí: a 200% de zoom el viewport se queda en 188px y el centro tiene que
-           ceder para que los botones, que no pueden bajar de 44, sigan cabiendo. Por eso es
-           un TOPE y no un ancho fijo: fijarlo desbordaba 2px a ese zoom. -->
+           Por debajo de 256px —375 al 200% de zoom son 188— no basta con encoger: dentro
+           de una fila quedan 114px, los botones ocupan 96 y no cabe ni la cifra. Ahí el
+           número sube a su propia línea y los botones se reparten la de abajo. -->
       <div
         class="relative flex min-w-0 max-w-[84px] flex-1 basis-[84px] flex-col items-center
-               justify-center border-x border-border px-1.5">
+               justify-center border-x border-border px-1.5
+               max-[256px]:order-first max-[256px]:h-12 max-[256px]:max-w-none
+               max-[256px]:basis-full max-[256px]:border-x-0 max-[256px]:border-b">
         <input
           #campo
           [id]="id"
@@ -100,6 +104,8 @@ export interface QuantityChange {
       <button
         type="button"
         class="flex h-12 w-12 flex-none items-center justify-center rounded-r-md text-text
+               max-[256px]:flex-1 max-[256px]:rounded-tr-none max-[256px]:border-l
+               max-[256px]:border-border
                transition-colors duration-150
                hover:bg-surface-sunken active:bg-surface-sunken
                focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent
