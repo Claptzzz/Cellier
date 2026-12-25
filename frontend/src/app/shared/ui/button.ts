@@ -27,7 +27,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
 // cortarse, y el alto pasa de fijo a mínimo para darle sitio.
 const SIZES: Record<ButtonSize, string> = {
   sm: 'h-9 max-[256px]:h-auto max-[256px]:min-h-9 max-[256px]:py-1.5 px-3 text-[13px] gap-1.5',
-  md: 'h-11 max-[256px]:h-auto max-[256px]:min-h-11 max-[256px]:py-2 px-4 text-[15px] gap-2',
+  md: 'h-11 max-[256px]:h-auto max-[256px]:min-h-11 max-[256px]:py-2 px-4 max-[256px]:px-3 text-[15px] gap-2',
   // 48px: primaria a ancho completo en móvil, cómoda a una mano.
   lg: 'h-12 max-[256px]:h-auto max-[256px]:min-h-12 max-[256px]:py-2 px-5 text-[15px] gap-2',
 };
@@ -49,7 +49,7 @@ const SIZES: Record<ButtonSize, string> = {
       } @else if (icon()) {
         <ui-icon [name]="icon()!" [size]="size() === 'sm' ? 16 : 18" />
       }
-      <span class="truncate max-[256px]:whitespace-normal"><ng-content /></span>
+      <span class="truncate"><ng-content /></span>
     </ng-template>
 
     <!-- Un enlace DESHABILITADO cae a la rama del botón a propósito. El atributo

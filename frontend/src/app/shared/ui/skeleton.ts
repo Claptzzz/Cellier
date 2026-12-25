@@ -18,10 +18,11 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       [style.border-radius]="radius()"></span>
   `,
   styles: `
-    :host { display: block; }
+    :host { display: block; max-width: 100%; }
 
     .sk {
       display: block;
+      max-width: 100%;
       background: var(--surface-sunken);
       position: relative;
       overflow: hidden;

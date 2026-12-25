@@ -202,7 +202,7 @@ const SEARCH_DEBOUNCE_MS = 250;
         <p class="text-[15px] text-text">
           Los cambios en esta plantilla todavía no se han guardado. Si sales ahora se pierden.
         </p>
-        <div class="flex justify-end gap-2 max-[256px]:flex-wrap">
+        <div class="flex flex-wrap justify-end gap-2">
           <ui-button variant="secondary" (pressed)="resolveLeave(false)">Seguir editando</ui-button>
           <ui-button variant="danger" (pressed)="resolveLeave(true)">Salir sin guardar</ui-button>
         </div>

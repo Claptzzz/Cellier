@@ -65,10 +65,14 @@ async function comprobarFrescura(browser) {
   console.error(`Frescura OK: servido y disco coinciden en ${enDisco}.`);
 }
 
-const VIEWPORTS = { '375': { width: 375, height: 812 }, '1440': { width: 1440, height: 900 } };
-// 375 al 200% de zoom: el navegador HALVA el viewport CSS. De momento solo lo miden la despensa
-// y /dev/ui; las pantallas que faltan estan en docs/frontend-verificacion.md.
-const ZOOM_200 = { '188': { width: 188, height: 812 } };
+// 188 es 375 al 200% de zoom: el navegador HALVA el viewport CSS.
+// Se emula reduciendo el viewport, no con body{zoom:2}, que escala el render y arrastra
+// redondeo subpixel sin reproducir el reflow real.
+const VIEWPORTS = {
+  '188': { width: 188, height: 812 },
+  '375': { width: 375, height: 812 },
+  '1440': { width: 1440, height: 900 },
+};
 const THEMES = ['light', 'dark'];
 // El hogar vive en la URL desde el Incremento 3, asi que las rutas de seccion
 // llevan su id. `/pantry` sigue existiendo como redireccion desde las URLs
@@ -100,6 +104,36 @@ const PROFILE = {
 const browser = await chromium.launch();
 await comprobarFrescura(browser);
 const results = [];
+
+// Cuantos pixeles se salen de la pantalla. `scrollWidth` no basta: lo que se sale por la
+// izquierda, o dentro de un dialogo que recorta, no ensancha la pagina y daba 0 con botones
+// cortados. Por eso se mira tambien cada elemento. Al 200% de zoom cuenta ademas como salido
+// el texto que acaba en puntos suspensivos: ahi quedan una o dos letras.
+async function medirDesborde(page) {
+  const { px, detalle } = await page.evaluate(() => {
+    const ancho = document.documentElement.clientWidth;
+    let px = Math.max(0, document.documentElement.scrollWidth - ancho);
+    const detalle = [];
+    const anotar = (el, fuera) => {
+      px = Math.max(px, Math.ceil(fuera));
+      detalle.push(`${el.tagName} "${(el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 30)}" ${Math.ceil(fuera)}px`);
+    };
+    for (const el of document.querySelectorAll('body *')) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0 || !el.checkVisibility()) continue;
+      const fuera = Math.max(r.right - ancho, -r.left);
+      // Un pixel de margen para el redondeo de subpixeles.
+      if (fuera > 1) anotar(el, fuera);
+      else if (ancho < 256 && getComputedStyle(el).textOverflow === 'ellipsis'
+        && el.scrollWidth > el.clientWidth + 1 && r.width > 1) {
+        anotar(el, el.scrollWidth - el.clientWidth);
+      }
+    }
+    return { px, detalle: detalle.slice(-3) };
+  });
+  if (px) console.error(`  fuera de pantalla en ${page.url()}: ${detalle.join(' · ')}`);
+  return px;
+}
 
 async function makePage(width, height, theme) {
   const context = await browser.newContext({
@@ -140,30 +174,11 @@ for (const target of PAGES) {
       await page.screenshot({ path: OUT + name, fullPage: label === '1440' ? false : true });
 
       // Comprobación de desbordamiento horizontal en cada combinación.
-      const overflow = await page.evaluate(() =>
-        document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const overflow = await medirDesborde(page);
       results.push({ name, overflowPx: overflow });
       await context.close();
     }
   }
-}
-
-// ---- Zoom al 200% en 375px --------------------------------------------------
-// El zoom del navegador al 200% HALVA el viewport CSS: 375px pasan a ~188px.
-// Se emula reduciendo el viewport, no con body{zoom:2}, que escala el render y
-// arrastra redondeo subpíxel sin reproducir el reflow real.
-for (const theme of THEMES) {
-  const { context, page } = await makePage(188, 812, theme);
-  await page.addInitScript(() => localStorage.setItem('cellier.refreshToken', 'shot-token'));
-  await page.goto(BASE + '/dev/ui', { waitUntil: 'networkidle' });
-  await page.waitForTimeout(400);
-
-  const overflow = await page.evaluate(() =>
-    document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  const name = `zoom200-375-${theme}.png`;
-  await page.screenshot({ path: OUT + name });
-  results.push({ name, overflowPx: overflow, note: 'zoom 200%' });
-  await context.close();
 }
 
 // ---- Banda de nivel: color, gris y deuteranopía -----------------------------
@@ -202,8 +217,7 @@ for (const theme of THEMES) {
     // Estas dos familias empujaban solo { name }: quedaban FUERA de la puerta de salida,
     // que filtra por overflowPx y problemas. Y son precisamente las capturas de
     // accesibilidad de color, o sea las que menos se miran con atencion.
-    const overflow = await page.evaluate(() =>
-      document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const overflow = await medirDesborde(page);
     const problemas = [];
     const alto = await section.evaluate((el) => Math.round(el.getBoundingClientRect().height));
     if (!alto) problemas.push('la seccion de la banda de nivel no se pinto');
@@ -339,8 +353,7 @@ for (const abierto of [false, true]) {
 
       const name = `switcher-${abierto ? 'open' : 'closed'}-${label}-${theme}.png`;
       await page.screenshot({ path: OUT + name });
-      const overflow = await page.evaluate(() =>
-        document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const overflow = await medirDesborde(page);
       results.push({ name, overflowPx: overflow, problemas });
       await context.close();
     }
@@ -380,8 +393,7 @@ for (const target of ONBOARDING) {
 
       const name = `${target.slug}-${label}-${theme}.png`;
       await page.screenshot({ path: OUT + name, fullPage: label === '375' });
-      const overflow = await page.evaluate(() =>
-        document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const overflow = await medirDesborde(page);
       results.push({ name, overflowPx: overflow });
       await context.close();
     }
@@ -476,8 +488,7 @@ for (const caso of ['home', 'account-menu']) {
 
       const name = `${caso}-${label}-${theme}.png`;
       await page.screenshot({ path: OUT + name, fullPage: label === '375' && caso === 'home' });
-      const overflow = await page.evaluate(() =>
-        document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const overflow = await medirDesborde(page);
       results.push({ name, overflowPx: overflow });
       await context.close();
     }
@@ -513,8 +524,7 @@ for (const target of MANAGE) {
 
       const name = `${target.slug}-${label}-${theme}.png`;
       await page.screenshot({ path: OUT + name, fullPage: label === '375' && !target.interactuar });
-      const overflow = await page.evaluate(() =>
-        document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const overflow = await medirDesborde(page);
       results.push({ name, overflowPx: overflow });
       await context.close();
     }
@@ -689,7 +699,7 @@ const ESCENAS_DESPENSA = [
 ];
 
 for (const escena of ESCENAS_DESPENSA) {
-  for (const [label, vp] of Object.entries({ ...VIEWPORTS, ...ZOOM_200 })) {
+  for (const [label, vp] of Object.entries(VIEWPORTS)) {
     for (const theme of THEMES) {
       const context = await browser.newContext({
         viewport: { width: vp.width, height: vp.height },
@@ -721,8 +731,7 @@ for (const escena of ESCENAS_DESPENSA) {
 
       const name = `${escena.slug}-${label}-${theme}.png`;
       await page.screenshot({ path: OUT + name, fullPage: label === '375' && !escena.sinPaginaEntera });
-      const overflow = await page.evaluate(() =>
-        document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const overflow = await medirDesborde(page);
 
       // La banda de nivel y las areas tactiles se miden, no se miran.
       //
@@ -806,8 +815,7 @@ for (const theme of THEMES) {
   await page.screenshot({ path: OUT + name, fullPage: true });
   // Lo que esta escena existe para garantizar: que en gris sigan distinguiendose las
   // filas y que el aviso de vencimiento siga teniendo icono, no solo color.
-  const overflow = await page.evaluate(() =>
-    document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const overflow = await medirDesborde(page);
   const gris = await page.evaluate(() => ({
     filas: document.querySelectorAll('app-pantry-row').length,
     iconos: document.querySelectorAll('app-pantry-row svg').length,
@@ -847,8 +855,7 @@ for (const [label, vp] of Object.entries(VIEWPORTS)) {
 
     const name = `toasts-${label}-${theme}.png`;
     await page.screenshot({ path: OUT + name });
-    const overflow = await page.evaluate(() =>
-      document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const overflow = await medirDesborde(page);
     // Antes contaba `[role="status"], [role="alert"]` en toda la pagina y daba 15: cada
     // ui-skeleton lleva role="status" y cada ui-input un role="alert". Un numero que
     // parecia una medicion. Los avisos se cuentan donde viven.
@@ -1021,8 +1028,7 @@ for (const escena of ESCENAS_PLANTILLAS) {
 
       const name = `${escena.slug}-${label}-${theme}.png`;
       await page.screenshot({ path: OUT + name, fullPage: label === '375' && !escena.sinPaginaEntera });
-      const overflow = await page.evaluate(() =>
-        document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const overflow = await medirDesborde(page);
       results.push({ name, overflowPx: overflow, ...(problemas.length ? { problemas } : {}) });
       await context.close();
     }
@@ -1110,8 +1116,7 @@ for (const escena of ESCENAS_EDITOR) {
 
       const name = `${escena.slug}-${label}-${theme}.png`;
       await page.screenshot({ path: OUT + name, fullPage: label === '375' && !escena.sinPaginaEntera });
-      const overflow = await page.evaluate(() =>
-        document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const overflow = await medirDesborde(page);
       results.push({ name, overflowPx: overflow, ...(problemas.length ? { problemas } : {}) });
       await context.close();
     }
@@ -1213,8 +1218,7 @@ for (const escena of ESCENAS_REPORTE) {
 
       const name = `${escena.slug}-${label}-${theme}.png`;
       await page.screenshot({ path: OUT + name, fullPage: escena.impresion || (label === '375' && !escena.sinPaginaEntera) });
-      const overflow = await page.evaluate(() =>
-        document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const overflow = await medirDesborde(page);
 
       const problemas = [...erroresConsola];
       if (escena.impresion) {
@@ -1320,8 +1324,7 @@ for (const escena of ESCENAS_RECETAS) {
 
       const name = `${escena.slug}-${label}-${theme}.png`;
       await page.screenshot({ path: OUT + name, fullPage: label === '375' && !escena.sinPaginaEntera });
-      const overflow = await page.evaluate(() =>
-        document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const overflow = await medirDesborde(page);
       results.push({ name, overflowPx: overflow, ...(problemas.length ? { problemas } : {}) });
       await context.close();
     }
@@ -1368,6 +1371,16 @@ const ESCENAS_DETALLE_RECETA = [
     async interactuar(page) {
       await page.getByRole('button', { name: 'Modo cocina' }).click();
       await page.waitForTimeout(400);
+      // La navegacion inferior los tapaba: se veian a medias en la captura y nadie miraba.
+      const problemas = [];
+      for (const nombre of ['Anterior', 'Siguiente', 'Salir']) {
+        const alcanzable = await page.getByRole('button', { name: nombre, exact: true }).evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+        });
+        if (!alcanzable) problemas.push(`el boton ${nombre} del modo cocina esta tapado`);
+      }
+      return problemas;
     },
   },
 ];
@@ -1410,8 +1423,7 @@ for (const escena of ESCENAS_DETALLE_RECETA) {
 
       const name = `${escena.slug}-${label}-${theme}.png`;
       await page.screenshot({ path: OUT + name, fullPage: label === '375' && !escena.sinPaginaEntera });
-      const overflow = await page.evaluate(() =>
-        document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const overflow = await medirDesborde(page);
       results.push({ name, overflowPx: overflow, ...(problemas.length ? { problemas } : {}) });
       await context.close();
     }
@@ -1480,8 +1492,7 @@ for (const escena of ESCENAS_EDITOR_RECETA) {
 
       const name = `${escena.slug}-${label}-${theme}.png`;
       await page.screenshot({ path: OUT + name, fullPage: label === '375' && !escena.sinPaginaEntera });
-      const overflow = await page.evaluate(() =>
-        document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const overflow = await medirDesborde(page);
       results.push({ name, overflowPx: overflow, ...(problemas.length ? { problemas } : {}) });
       await context.close();
     }
@@ -1569,8 +1580,7 @@ for (const escena of ESCENAS_AJUSTES) {
 
       const name = `${escena.slug}-${label}-${theme}.png`;
       await page.screenshot({ path: OUT + name, fullPage: label === '375' && !escena.sinPaginaEntera });
-      const overflow = await page.evaluate(() =>
-        document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      const overflow = await medirDesborde(page);
       results.push({ name, overflowPx: overflow, ...(problemas.length ? { problemas } : {}) });
       await context.close();
     }

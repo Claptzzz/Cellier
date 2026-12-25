@@ -127,7 +127,7 @@ export interface IngredientChosen {
           Opcional — no cuenta para decidir si la receta está lista
         </label>
 
-        <div class="flex justify-end gap-2 pt-1">
+        <div class="flex flex-wrap justify-end gap-2 pt-1">
           <ui-button variant="secondary" (pressed)="close()">Cancelar</ui-button>
           <ui-button type="submit">Añadir</ui-button>
         </div>

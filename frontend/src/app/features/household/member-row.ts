@@ -36,10 +36,12 @@ import { MemberAvatar } from './member-avatar';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Badge, BottomSheet, Icon, IconButton, MemberAvatar, Menu, NgTemplateOutlet],
   template: `
-    <div class="flex items-center gap-3 px-1 py-2">
+    <!-- Con poco ancho, retrato y menú arriba y el nombre debajo a todo el ancho. El corte
+         es más alto que los 256px del resto: «Administra» ya dejaba el nombre en nada. -->
+    <div class="flex items-center gap-3 px-1 py-2 max-[340px]:flex-wrap">
       <app-member-avatar [displayName]="member().displayName" [avatarUrl]="member().avatarUrl" />
 
-      <div class="min-w-0 flex-1">
+      <div class="min-w-0 flex-1 max-[340px]:order-2 max-[340px]:basis-full">
         <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span class="truncate text-[15px] font-medium text-text">
             {{ member().displayName }}
@@ -51,12 +53,12 @@ import { MemberAvatar } from './member-avatar';
         <p class="truncate text-[13px] text-text-muted">{{ member().email }}</p>
       </div>
 
-      <div class="flex flex-none items-center gap-2">
+      <div class="flex flex-none items-center gap-2 max-[340px]:contents">
         @if (member().role === 'ADMIN') {
-          <ui-badge tone="accent" icon="shield-check">Administra</ui-badge>
+          <ui-badge class="max-[340px]:order-3" tone="accent" icon="shield-check">Administra</ui-badge>
         }
 
-        <div class="relative">
+        <div class="relative max-[340px]:order-1 max-[340px]:ml-auto">
           <ui-icon-button
             name="dots-three"
             [label]="'Acciones sobre ' + member().displayName"

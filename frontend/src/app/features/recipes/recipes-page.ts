@@ -52,7 +52,8 @@ function isFilter(value: string | null): value is RecipeAvailabilityFilter {
            Pegados arriba, igual que en la despensa: es la pantalla que se consulta de pie,
            decidiendo qué cocinar, y volver al buscador no debería costar un scroll entero. -->
       @if (showFilters()) {
-        <div class="sticky top-[var(--header-h)] z-30 flex flex-col gap-3 bg-surface pb-2 pt-2">
+        <div class="sticky top-[var(--header-h)] z-30 flex flex-col gap-3 bg-surface pb-2 pt-2
+                    max-[256px]:static">
           <ui-segmented-control
             ariaLabel="Filtrar por disponibilidad"
             [options]="FILTERS"
@@ -117,7 +118,7 @@ function isFilter(value: string | null): value is RecipeAvailabilityFilter {
                 class="flex flex-col gap-2 rounded-lg border border-border bg-surface-raised p-4
                        shadow-e1 transition-colors hover:bg-surface-sunken
                        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-                <div class="flex items-start justify-between gap-3">
+                <div class="flex items-start justify-between gap-3 max-[256px]:flex-wrap">
                   <span class="min-w-0 truncate text-[15px] font-medium text-text">{{ receta.name }}</span>
                   <ui-badge [tone]="badgeTone(receta)">{{ badgeLabel(receta) }}</ui-badge>
                 </div>

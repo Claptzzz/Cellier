@@ -57,7 +57,7 @@ const DELETE_CONFIRMATION_WORD = 'ELIMINAR';
           Perfil
         </h2>
         <ui-card>
-          <div class="flex items-center gap-4">
+          <div class="flex items-center gap-4 max-[256px]:flex-wrap">
             @if (auth.user()?.avatarUrl; as avatar) {
               <img [src]="avatar" alt="" class="h-14 w-14 flex-none rounded-full object-cover" />
             } @else {
@@ -68,7 +68,7 @@ const DELETE_CONFIRMATION_WORD = 'ELIMINAR';
                 {{ auth.initials() || 'C' }}
               </span>
             }
-            <div class="min-w-0 flex-1">
+            <div class="min-w-0 flex-1 max-[256px]:basis-full">
               <p class="truncate text-[13px] text-text-muted">Correo de Google</p>
               <p class="truncate text-[15px] text-text">{{ auth.user()?.email }}</p>
             </div>
@@ -127,7 +127,7 @@ const DELETE_CONFIRMATION_WORD = 'ELIMINAR';
             <ul class="divide-y divide-border">
               @for (household of households(); track household.id) {
                 <li class="flex flex-wrap items-center gap-3 p-4">
-                  <div class="min-w-0 flex-1">
+                  <div class="min-w-0 flex-1 max-[256px]:basis-full">
                     <p class="truncate text-[15px] font-medium text-text">{{ household.name }}</p>
                     <p class="text-[13px] text-text-muted">
                       {{ household.role === 'ADMIN' ? 'Administras' : 'Miembro' }}
@@ -136,7 +136,7 @@ const DELETE_CONFIRMATION_WORD = 'ELIMINAR';
                     </p>
                   </div>
 
-                  <div class="flex flex-none flex-wrap gap-2">
+                  <div class="flex max-w-full flex-none flex-wrap gap-2">
                     @if (household.role === 'ADMIN') {
                       <ui-button
                         variant="secondary"
@@ -219,7 +219,7 @@ const DELETE_CONFIRMATION_WORD = 'ELIMINAR';
           eliminar el hogar.
         </p>
       }
-      <div slot="footer" class="flex gap-2">
+      <div slot="footer" class="flex flex-wrap justify-end gap-2">
         <ui-button variant="secondary" (pressed)="confirming.set(null)">Cancelar</ui-button>
         <ui-button variant="danger" [loading]="leavingBusy() !== null" (pressed)="confirmLeave()">
           Sí, salir del hogar
@@ -240,7 +240,8 @@ const DELETE_CONFIRMATION_WORD = 'ELIMINAR';
         </p>
         <ul class="mt-3 flex flex-col gap-2">
           @for (hogar of bloqueantes; track hogar.id) {
-            <li class="flex items-center justify-between gap-3 rounded-md border border-border p-3">
+            <li class="flex items-center justify-between gap-3 rounded-md border border-border p-3
+                       max-[256px]:flex-wrap">
               <span class="truncate text-[15px] text-text">{{ hogar.name }}</span>
               <ui-button
                 variant="secondary"
@@ -268,11 +269,11 @@ const DELETE_CONFIRMATION_WORD = 'ELIMINAR';
       }
 
       @if (blockingHouseholds() !== null) {
-        <div slot="footer" class="flex gap-2">
+        <div slot="footer" class="flex flex-wrap justify-end gap-2">
           <ui-button variant="secondary" (pressed)="closeDeleteDialog()">Cerrar</ui-button>
         </div>
       } @else {
-        <div slot="footer" class="flex gap-2">
+        <div slot="footer" class="flex flex-wrap justify-end gap-2">
           <ui-button variant="secondary" (pressed)="closeDeleteDialog()">Cancelar</ui-button>
           <ui-button
             variant="danger"

@@ -93,7 +93,7 @@ import type { IngredientChosen } from './recipe-ingredient-picker';
               (ngModelChange)="store.setDescription($event)"></textarea>
           </div>
 
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-2 gap-3 max-[256px]:grid-cols-1">
             <ui-input
               label="Raciones"
               name="raciones"
@@ -121,7 +121,7 @@ import type { IngredientChosen } from './recipe-ingredient-picker';
 
         <!-- ============ INGREDIENTES ============ -->
         <section class="flex flex-col gap-2">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between max-[256px]:flex-wrap max-[256px]:gap-2">
             <h2 class="text-[13px] font-medium text-text-muted">Ingredientes</h2>
             <ui-button variant="secondary" size="sm" icon="plus" (pressed)="pickingIngredient.set(true)">
               Añadir
@@ -163,8 +163,10 @@ import type { IngredientChosen } from './recipe-ingredient-picker';
           } @else {
             <ul cdkDropList class="flex list-none flex-col gap-2 p-0" (cdkDropListDropped)="onStepDrop($event)">
               @for (paso of store.steps(); track $index) {
+                <!-- Al 200% de zoom: asa, número y papelera arriba; el texto a todo el ancho; y
+                     debajo, subir y bajar. -->
                 <li cdkDrag class="flex items-start gap-2 rounded-md border border-border
-                                   bg-surface-raised p-3">
+                                   bg-surface-raised p-3 max-[256px]:flex-wrap">
                   <button cdkDragHandle type="button" aria-label="Arrastrar para reordenar"
                     class="mt-1 flex min-h-[var(--touch-min)] min-w-[32px] flex-none cursor-grab
                            items-center justify-center text-text-muted hover:text-text
@@ -178,25 +180,29 @@ import type { IngredientChosen } from './recipe-ingredient-picker';
                   <textarea rows="2"
                     class="flex-1 resize-y rounded-sm border border-border-strong bg-surface
                            px-2.5 py-2 text-[length:var(--text-control)] text-text
-                           focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+                           focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent
+                           max-[256px]:order-2 max-[256px]:min-w-0 max-[256px]:basis-full"
                     [ngModelOptions]="{ standalone: true }"
                     [ngModel]="paso"
                     (ngModelChange)="store.setStepText($index, $event)"></textarea>
-                  <div class="flex flex-none flex-col">
+                  <div class="flex flex-none flex-col max-[256px]:order-3 max-[256px]:basis-full
+                              max-[256px]:flex-row max-[256px]:justify-end">
                     <ui-icon-button name="caret-down" label="Subir paso" class="rotate-180"
                       [disabled]="$index === 0" (pressed)="store.moveStep($index, $index - 1)" />
                     <ui-icon-button name="caret-down" label="Bajar paso"
                       [disabled]="$index === store.steps().length - 1"
                       (pressed)="store.moveStep($index, $index + 1)" />
                   </div>
-                  <ui-icon-button name="trash" label="Quitar paso {{ $index + 1 }}"
-                    (pressed)="store.removeStep($index)" />
+                  <div class="flex-none max-[256px]:order-1 max-[256px]:ml-auto">
+                    <ui-icon-button name="trash" label="Quitar paso {{ $index + 1 }}"
+                      (pressed)="store.removeStep($index)" />
+                  </div>
                 </li>
               }
             </ul>
           }
 
-          <div class="flex gap-2">
+          <div class="flex gap-2 max-[256px]:flex-wrap">
             <ui-input label="Nuevo paso" name="nuevoPaso" autocomplete="off" [required]="false"
               placeholder="Batir los huevos…"
               [ngModelOptions]="{ standalone: true }"
@@ -217,10 +223,11 @@ import type { IngredientChosen } from './recipe-ingredient-picker';
         <!-- Barra fija: guardar y cancelar siempre al alcance, sin perseguir el scroll.
              En móvil se ancla ENCIMA de la navegación inferior, no debajo: las dos son
              fixed/bottom-0, y con la navegación a z-40 le tapaba los toques a "Cancelar"
-             aunque se viera clicable. En escritorio no hay navegación inferior que evitar. -->
-        <div class="fixed inset-x-0 z-30 border-t border-border bg-surface-raised px-4 py-3 lg:bottom-0"
+             aunque se viera clicable. En escritorio no hay navegación inferior que evitar.
+             Al 200% de zoom va al final del formulario: fija taparía media pantalla. -->
+        <div class="fixed inset-x-0 z-30 max-[256px]:static border-t border-border bg-surface-raised px-4 py-3 lg:bottom-0"
           style="bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));">
-          <div class="mx-auto flex max-w-2xl justify-end gap-2">
+          <div class="mx-auto flex max-w-2xl flex-wrap justify-end gap-2">
             <ui-button variant="secondary" type="button" (pressed)="cancel()">Cancelar</ui-button>
             <ui-button type="submit" [loading]="store.isSaving()">Guardar</ui-button>
           </div>
@@ -241,7 +248,7 @@ import type { IngredientChosen } from './recipe-ingredient-picker';
       <p class="mb-4 text-[14px] text-text-muted">
         Tienes cambios sin guardar en esta receta. Si sales ahora, se pierden.
       </p>
-      <div class="flex justify-end gap-2">
+      <div class="flex flex-wrap justify-end gap-2">
         <ui-button variant="secondary" (pressed)="resolveLeave(false)">Seguir editando</ui-button>
         <ui-button variant="danger" (pressed)="resolveLeave(true)">Salir sin guardar</ui-button>
       </div>

@@ -62,6 +62,12 @@ export interface SegmentOption {
       transition: background-color 150ms, color 150ms, box-shadow 150ms;
     }
 
+    /* Al 200% de zoom las opciones no caben en fila: una debajo de otra, enteras. */
+    @media (width < 256px) {
+      .ui-segmented { flex-direction: column; }
+      .ui-segment { flex: none; white-space: normal; }
+    }
+
     .ui-segment:hover { color: var(--text); }
 
     .ui-segment:focus-visible {
