@@ -50,6 +50,7 @@
   --ok:               #2B7449;   //  5.19:1  AA
   --warn:             #8A5A00;   //  5.42:1  AA
   --danger:           #B3372C;   //  5.49:1  AA
+  --danger-contrast:  #FFFFFF;   //  6.00:1  sobre --danger
   --ok-weak:          #E1EFE7;
   --warn-weak:        #F6EBD8;
   --danger-weak:      #F8E4E1;
@@ -88,6 +89,7 @@
   --ok:               #5FBE84;   //  7.97:1  AAA
   --warn:             #E0A33A;   //  8.22:1  AAA
   --danger:           #F0796B;   //  6.64:1  AA
+  --danger-contrast:  #06121F;   //  6.87:1  sobre --danger
   --ok-weak:          #142C1F;
   --warn-weak:        #2E2410;
   --danger-weak:      #331917;
@@ -122,6 +124,7 @@
   --color-warn:             var(--warn);
   --color-warn-weak:        var(--warn-weak);
   --color-danger:           var(--danger);
+  --color-danger-contrast:  var(--danger-contrast);
   --color-danger-weak:      var(--danger-weak);
 
   --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;

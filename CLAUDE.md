@@ -140,7 +140,7 @@ en la raíz de la app, en la banda de nivel y en el estado de la lista.
 | [docs/reglas-despensa.md](docs/reglas-despensa.md) | D1–D12. El invariante del módulo y la distinción entre escritura relativa y absoluta |
 | [docs/reglas-plantillas.md](docs/reglas-plantillas.md) | P1–P5 (más P2b). Por qué parLevel y desiredQuantity no se unifican |
 | [docs/reglas-recetas.md](docs/reglas-recetas.md) | RC1–RC9. Disponibilidad READY/MISSING calculada en la base |
-| [docs/design-system.md](docs/design-system.md) | Doce tokens con sus ratios WCAG más cuatro fondos de estado. Tipografía, radios, elevación, reglas de copy y de campos editables |
+| [docs/design-system.md](docs/design-system.md) | Trece tokens con sus ratios WCAG más cuatro fondos de estado. Tipografía, radios, elevación, reglas de copy y de campos editables |
 | [docs/arquitectura.md](docs/arquitectura.md), [docs/modelo-datos.md](docs/modelo-datos.md) | Visión del monolito modular y el esquema |
 | [docs/openapi.json](docs/openapi.json) | La especificación OpenAPI versionada: de ella salen los tipos del móvil (regla 20). La regenera `./mvnw verify`; no se edita a mano |
 | [docs/politica-compatibilidad-api.md](docs/politica-compatibilidad-api.md) | Qué cambio de API es compatible, qué comprueba el CI, qué no puede ver y qué hacer si hay que romper algo (regla 19) |

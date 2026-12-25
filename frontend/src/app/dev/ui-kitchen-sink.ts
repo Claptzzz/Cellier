@@ -413,6 +413,7 @@ export class UiKitchenSink {
     { name: '--ok', use: 'Nivel suficiente' },
     { name: '--warn', use: 'Vence pronto' },
     { name: '--danger', use: 'Vencido, agotado' },
+    { name: '--danger-contrast', use: 'Sobre peligro' },
   ] as const;
 
   protected readonly rows: readonly DemoRow[] = [

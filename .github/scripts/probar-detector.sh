@@ -59,6 +59,7 @@ caso 'solo documentacion' '' docs/arquitectura.md README.md
 caso 'solo backend' 'backend imagen' backend/A.java
 caso 'solo frontend' 'frontend imagen' frontend/a.ts
 caso 'el sistema de diseno' 'mobile' docs/design-system.md
+caso 'los colores de la web' 'frontend mobile imagen' frontend/src/styles.scss
 caso 'la especificacion' 'backend contrato mobile imagen' docs/openapi.json
 caso 'una excepcion al contrato' 'contrato' .github/excepciones-contrato/x.txt
 caso 'el workflow de CI' "$todos" .github/workflows/ci.yml

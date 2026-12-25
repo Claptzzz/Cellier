@@ -19,7 +19,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
     'bg-transparent text-text border border-transparent ' +
     'hover:bg-surface-sunken active:bg-surface-sunken',
   danger:
-    'bg-danger text-white border border-transparent ' +
+    'bg-danger text-danger-contrast border border-transparent ' +
     'hover:brightness-110 active:brightness-95',
 };
 

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { performAndroidHapticsAsync } from 'expo-haptics';
+import Storage from 'expo-sqlite/kv-store';
 import type { ReactElement } from 'react';
 import { StyleSheet } from 'react-native';
 
@@ -28,6 +29,17 @@ describe('Button', () => {
     await fireEvent.press(boton);
     expect(onPress).not.toHaveBeenCalled();
     expect(boton.props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+  });
+
+  test('en oscuro, el texto del botón de peligro es el de su token', async () => {
+    // En oscuro y no en claro: ahí es donde blanco o `text` no se leen (2,7:1 o menos).
+    await Storage.setItem('cellier.tema', 'oscuro');
+    try {
+      await pintar(<Button label="Quitar Huevos" variant="danger" onPress={() => {}} />);
+      expect(estilo(screen.getByText('Quitar Huevos')).color).toBe(colores.oscuro.dangerContrast);
+    } finally {
+      await Storage.setItem('cellier.tema', 'sistema');
+    }
   });
 
   test('el área táctil tiene 48dp de mínimo escrito', async () => {

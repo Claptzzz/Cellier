@@ -9,6 +9,7 @@ import { Button } from './button';
   template: `
     <ui-button>Guardar cambios</ui-button>
     <ui-button [link]="['/h', 'casa', 'pantry']">Entrar a Casa Rivas</ui-button>
+    <ui-button variant="danger">Eliminar cuenta</ui-button>
   `,
 })
 class Host {}
@@ -32,6 +33,15 @@ describe('Button', () => {
     const enlace = render().querySelector('a');
     expect(enlace).not.toBeNull();
     expect(enlace?.getAttribute('href')).toBe('/h/casa/pantry');
+  });
+
+  it('el botón de peligro toma el color del texto de su token, no blanco fijo', () => {
+    // En oscuro el relleno de peligro es claro: el blanco se quedaba en 2,74:1. El valor del
+    // token lo comprueba mobile/src/theme/colors.test.ts contra docs/design-system.md.
+    const boton = [...render().querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Eliminar cuenta'));
+    expect(boton?.classList).toContain('text-danger-contrast');
+    expect(boton?.classList).not.toContain('text-white');
   });
 
   it('AMBAS variantes muestran su contenido', () => {

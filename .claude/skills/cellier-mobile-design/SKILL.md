@@ -38,6 +38,7 @@ Tokens semánticos, nunca hex sueltos en un componente. Valores de `docs/design-
 | ok | #2B7449 | #5FBE84 | estado suficiente |
 | warn | #8A5A00 | #E0A33A | por vencer / bajo |
 | danger | #B3372C | #F0796B | vencido / agotado / destructivo |
+| danger-contrast | #FFFFFF | #06121F | texto sobre danger |
 
 Fondos de estado (`*-weak`): no son colores de texto y no llevan requisito de contraste
 propio. Mismos valores que el documento y que `frontend/src/styles.scss`:

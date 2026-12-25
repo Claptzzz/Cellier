@@ -32,8 +32,9 @@ le_importa() {
     contrato:.github/excepciones-contrato/*) return 0 ;;
     contrato:.github/scripts/comparar-contrato.sh | contrato:.github/scripts/probar-comparador.sh) return 0 ;;
     frontend:frontend/*) return 0 ;;
-    # design-system.md: un test compara con el los colores de la app.
-    mobile:mobile/* | mobile:docs/openapi.json | mobile:docs/design-system.md) return 0 ;;
+    # Un test compara los colores de la app y los de la web con design-system.md.
+    mobile:docs/design-system.md | mobile:frontend/src/styles.scss) return 0 ;;
+    mobile:mobile/* | mobile:docs/openapi.json) return 0 ;;
     imagen:Dockerfile | imagen:.dockerignore | imagen:.github/workflows/deploy-azure.yml) return 0 ;;
   esac
   # La imagen lleva el backend y la web: sus rutas son las de esos dos jobs, no una copia.
