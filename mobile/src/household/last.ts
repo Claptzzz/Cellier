@@ -8,7 +8,12 @@ type UserProfile = components['schemas']['UserProfile'];
 const clave = (userId: string) => `cellier.ultimoHogar.${userId}`;
 
 export function recordarHogar(userId: string, householdId: string): void {
-  Storage.setItem(clave(userId), householdId).catch(() => {});
+  try {
+    // Síncrono: la entrada lo lee en el mismo instante en que se crea un hogar.
+    Storage.setItemSync(clave(userId), householdId);
+  } catch {
+    // Es solo una sugerencia.
+  }
 }
 
 function ultimoHogar(userId: string): string | null {

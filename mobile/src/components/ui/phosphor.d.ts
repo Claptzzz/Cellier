@@ -1,7 +1,9 @@
 export {
+  ArrowLeftIcon,
   ArrowSquareOutIcon,
   ArrowsClockwiseIcon,
   CheckIcon,
+  CopyIcon,
   InfoIcon,
   MinusIcon,
   PackageIcon,

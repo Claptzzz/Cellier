@@ -4,9 +4,11 @@ import { useTheme } from '@/theme/theme';
 import type { TonoTexto } from '@/theme/tokens';
 
 import {
+  ArrowLeftIcon,
   ArrowSquareOutIcon,
   ArrowsClockwiseIcon,
   CheckIcon,
+  CopyIcon,
   InfoIcon,
   MinusIcon,
   PackageIcon,
@@ -21,9 +23,11 @@ import {
 } from './phosphor';
 
 const ICONOS = {
+  'arrow-left': ArrowLeftIcon,
   'arrow-square-out': ArrowSquareOutIcon,
   'arrows-clockwise': ArrowsClockwiseIcon,
   check: CheckIcon,
+  copy: CopyIcon,
   info: InfoIcon,
   minus: MinusIcon,
   package: PackageIcon,

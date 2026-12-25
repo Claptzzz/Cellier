@@ -5,6 +5,7 @@ import type { ReactElement } from 'react';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
 
 import { colores } from '@/theme/colors';
+import { FormError } from '@/screens/form-error';
 import { ThemeProvider } from '@/theme/theme';
 
 import { Badge } from './badge';
@@ -185,6 +186,44 @@ describe('Input', () => {
     // El color solo no basta: en gris, error y pista serían iguales.
     expect(screen.getByTestId('icon-warning-circle', { includeHiddenElements: true })).toBeTruthy();
   });
+});
+
+describe('el error de un campo', () => {
+  test('se dice al aparecer y al cambiar, después del eco del teclado', async () => {
+    jest.useFakeTimers();
+    const anunciar = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear();
+    const campo = (error?: string) => (
+      <ThemeProvider>
+        <Input label="Código de ingreso" error={error} />
+      </ThemeProvider>
+    );
+    const { rerender } = await render(campo());
+    await rerender(campo('No existe.'));
+    await act(() => jest.advanceTimersByTimeAsync(500));
+    expect(anunciar).not.toHaveBeenCalled();
+    await act(() => jest.advanceTimersByTimeAsync(1000));
+    await rerender(campo('No existe.'));
+    await rerender(campo('Ya eres miembro.'));
+    await act(() => jest.advanceTimersByTimeAsync(1000));
+    expect(anunciar.mock.calls).toEqual([['No existe.'], ['Ya eres miembro.']]);
+    jest.useRealTimers();
+  });
+
+  test('el campo se nombra por su etiqueta, no por el ejemplo', async () => {
+    await pintar(<Input label="Código de ingreso" placeholder="K7M2QP9X" />);
+    const etiqueta = screen.getByText('Código de ingreso').props.nativeID as string;
+    expect(etiqueta).toBeTruthy();
+    expect(screen.getByPlaceholderText('K7M2QP9X').props.accessibilityLabelledBy).toBe(etiqueta);
+  });
+});
+
+test('el fallo de un envío se dice al aparecer', async () => {
+  jest.useFakeTimers();
+  const anunciar = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear();
+  await pintar(<FormError message="No pudimos crear el hogar." />);
+  await act(() => jest.advanceTimersByTimeAsync(1000));
+  expect(anunciar.mock.calls).toEqual([['No pudimos crear el hogar.']]);
+  jest.useRealTimers();
 });
 
 describe('Toast', () => {

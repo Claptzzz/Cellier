@@ -270,7 +270,20 @@ parece pasar sin probarlo. Hay que tocar con el dedo o crear una pantalla tácti
   `api`), y con esa respuesta decide `HouseholdGate`. No expulsa directamente porque un 404 también
   puede ser un producto borrado, y un 403, un cambio de rol: ahí sigues siendo miembro. Las pantallas
   nuevas no tienen que hacer nada.
-- **El último hogar se guarda por usuario** (`last.ts`), y solo se usa si sigue en la lista.
+- **El último hogar se guarda por usuario** (`last.ts`), y solo se usa si sigue en la lista. Se
+  escribe de forma síncrona: la entrada lo lee en el mismo instante en que se crea un hogar.
+- **Crear un hogar no lo duplica** (`create.ts`). La API no reconoce un envío repetido, así que si no
+  llega la respuesta se mira `/me`, y se vuelve a mirar antes de cada intento posterior. La duda se
+  guarda en memoria: si la app muere, al abrirla la entrada ya encuentra el hogar.
+- **Al unirse se puede pegar el mensaje entero** de «Compartir código»; `join-code.ts` saca el código.
+- **La O, la I y la L no se convierten en 0 y 1**: el código tampoco lleva esas cifras. El campo no
+  cambia lo tecleado (las mayúsculas se ponen al enviar) porque TalkBack lo releería en cada letra.
+- **Los errores de un formulario se dicen con `useAnunciar`** (`components/ui/announce.ts`): una región
+  viva que se monta ya con su texto no siempre se lee. Espera un momento para no caer bajo el eco del
+  teclado.
+- **Tras crear o pedir ingreso, `irALaEntrada`** vacía la pila, para que «atrás» salga de la app.
+- **`Screen` lleva `KeyboardAvoidingView`:** Android ya no encoge la ventana al abrir el teclado, y
+  con la fuente grande tapaba el botón sin poder desplazarse hasta él.
 
 ## Instalarlas después de clonar
 
