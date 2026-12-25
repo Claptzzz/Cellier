@@ -81,6 +81,7 @@ Fuera de desarrollo la app exige `https`.
 | `npm run api:gen` | Regenera `src/api/schema.d.ts` desde `docs/openapi.json` |
 | `npm run api:check` | Falla si ese archivo no está al día. Lo corre el CI |
 | `npm run typecheck` · `npm run lint` · `npm test` | Lo mismo que corre el job Mobile |
+| `npm run test:backend` | Las reglas de sesión contra un backend de verdad. [Cómo](#la-sesión) |
 
 **Una PR del backend que cambie `docs/openapi.json` tiene que incluir los tipos regenerados**
 (`npm run api:gen`), o el job Mobile sale en rojo.
@@ -176,10 +177,40 @@ público, y no bloquea ninguna pantalla.
 - **TalkBack anuncia los dos avisos.** La región viva tiene que ser un grupo `accessible`: en un
   `View` corriente, `accessibilityLiveRegion` no anuncia lo que cambia dentro. Se comprobó en un
   teléfono; un test solo puede mirar que las dos propiedades estén.
-- **`despertarServidor()` es una promesa compartida.** La sesión tiene que esperarla antes de
+- **`despertarServidor()` es una promesa compartida.** La sesión la espera antes de
   cada refresh: un canje enviado con el servidor dormido queda medio minuto en el aire, y si
   Android cierra la app antes de guardar el par nuevo se pierden todas las sesiones
   ([reglas de sesión](../docs/reglas-sesion.md)).
+
+## La sesión
+
+`src/session/`. Las pantallas usan `api` (`src/api/client.ts`), que pone el access token y lo
+renueva; `apiPublica` es solo para `/auth/**`. `useSesion()` dice `cargando`, `abierta` o
+`cerrada`: `cargando` no es "sin sesión".
+
+- **El par va en una sola entrada de `expo-secure-store`,** y se guarda antes de usarlo.
+- **Un solo canje a la vez,** y siempre después de `despertarServidor()`.
+- **Solo un 401 del refresh cierra la sesión.** Sin red, sin respuesta o con un 5xx se conserva y
+  se repite con el mismo token: 3 intentos de 10 s como mucho, para que quepan en los 60 s de
+  gracia ([reglas de sesión](../docs/reglas-sesion.md)).
+- **Tamaño de la entrada.** Los 2048 bytes de los que se habla son un límite de algunas versiones
+  de iOS; en Android se guardaron 8000 sin problema. La más grande posible mide 1211 y los tests
+  fallan por encima de 1536: `tokens.test.ts` aquí y `TokenServiceTest` en el backend.
+
+Los tests de la ventana de gracia usan el código de la app contra el backend con el perfil `test`
+y su Postgres efímero, y tardan algo más de un minuto porque esperan los 60 s de verdad. No los
+corre el CI: allí la ventana la cubre `RefreshTokenGraceIntegrationTest`.
+
+```bash
+# Desde la raíz, con el JAR ya compilado y JDK 25
+docker compose -f docker-compose.e2e.yml up -d --wait
+SPRING_PROFILES_ACTIVE=test java -jar backend/target/cellier-0.0.1-SNAPSHOT.jar
+# En otra terminal, en mobile/
+npm run test:backend
+```
+
+**Pendiente para el PR 4 de M1:** probar en el teléfono, con TalkBack activado, «Reintentar» y el
+inicio de sesión completo.
 
 ## Instalarlas después de clonar
 

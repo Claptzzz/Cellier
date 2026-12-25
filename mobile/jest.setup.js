@@ -14,6 +14,13 @@ jest.mock('expo-sqlite/kv-store', () => {
     },
   };
 });
+// En globalThis para que lo guardado sobreviva a que un test "reinicie la app" con isolateModules.
+globalThis.almacenSeguro = new Map();
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: jest.fn(async (clave) => globalThis.almacenSeguro.get(clave) ?? null),
+  setItemAsync: jest.fn(async (clave, valor) => void globalThis.almacenSeguro.set(clave, valor)),
+  deleteItemAsync: jest.fn(async (clave) => void globalThis.almacenSeguro.delete(clave)),
+}));
 jest.mock('expo-haptics', () => ({
   AndroidHaptics: { Segment_Tick: 'segment-tick' },
   performAndroidHapticsAsync: jest.fn(async () => {}),

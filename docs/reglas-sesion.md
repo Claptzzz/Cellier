@@ -100,6 +100,8 @@ directo.
 
 ## Qué tiene que hacer el cliente
 
+En el móvil lo hace `mobile/src/session/session.ts`.
+
 - Guardar el par nuevo **antes** de usarlo.
 - Si no sabe si un refresh llegó a buen puerto (corte de red, la app murió), repetirlo con el
   token que tiene guardado, sin esperar.
