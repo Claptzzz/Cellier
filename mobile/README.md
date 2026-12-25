@@ -63,15 +63,65 @@ Fuera de desarrollo la app exige `https`.
   porque otro miembro del hogar pudo consumir algo.
 - **`override` de TypeScript para `openapi-typescript`.** Declara `typescript@^5.x` y Expo 58 usa
   la 6. Se comprobó que genera el mismo archivo con las dos. Se quita cuando admita la 6.
-- **`reanimated`, `worklets` y `gesture-handler` van declarados aunque nadie los importe
-  todavía.** Son peers de Expo Router sin versión: si no están aquí, npm instala la última, que no
-  es la del SDK 58, y el build nativo falla. `expo install --check` solo mira lo declarado.
+- **`worklets` va declarado aunque nadie lo importe.** Es un peer sin versión, como `reanimated`
+  y `gesture-handler`: si no está aquí, npm instala la última, que no es la del SDK 58, y el
+  build nativo falla. `expo install --check` solo mira lo declarado.
 - **ESLint 9 y no 10:** `eslint-plugin-react` y `eslint-plugin-import`, que trae
   `eslint-config-expo`, todavía no admiten la 10.
 - **Hoja inferior: `@gorhom/bottom-sheet`.** `@expo/ui` 58.2.1 admite color de fondo
   (`containerColor`) y un asa propia, pero **no la forma**: falta en
   `@expo/ui/build/jetpack-compose/ModalBottomSheet/index.d.ts` y `ModalBottomSheetView.kt`
   tampoco la pasa a Compose, así que el radio 16 no se puede poner.
+- **Cambiar el tamaño de fuente no reinicia la app** (`plugins/with-config-changes.js`), así que
+  no se pierde lo escrito. A cambio, si se cambia con la app a la vista (ajustes rápidos, pantalla
+  partida), el texto se reescala al momento, pero los iconos y el stepper esperan a que la app
+  vuelva a primer plano. No se arregla en JS: ya usan `useWindowDimensions().fontScale`, y React
+  Native solo relee la escala en `onHostResume` (`DeviceInfoModule.kt`).
+- **`sonner-native` va fijado exacto** porque sigue en 0.x. Solo lo importa `toast.tsx`.
+
+## Parches propios y cuándo quitarlos
+
+### `modules/navigation-bar-icons`
+
+- **Por qué existe:** entre Android 12 y 14 los iconos de la barra de navegación no seguían al
+  tema con la app abierta, y en claro quedaban blancos sobre blanco. `expo-navigation-bar` usa
+  AndroidX, que ahí escribe la bandera antigua (`systemUiVisibility`). El `StatusBar` de React
+  Native usa la API moderna (`setSystemBarsAppearance`), y desde ese momento Android ignora la
+  antigua. Expo Router monta siempre un `StatusBar`, así que no se evita desde JS.
+- **Enlaces:** no encontramos una incidencia abierta de este caso. La mezcla está en
+  [`WindowInsetsControllerCompat`](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/core/core/src/main/java/androidx/core/view/WindowInsetsControllerCompat.java)
+  (`Impl30.setAppearanceLight`) y en
+  [`WindowUtil.kt`](https://github.com/react/react-native/blob/v0.88.2/packages/react-native/ReactAndroid/src/main/java/com/facebook/react/views/view/WindowUtil.kt)
+  (`setStatusBarStyle`). La misma mezcla causó
+  [react-native#34350](https://github.com/react/react-native/issues/34350) en los modales.
+- **Se quita cuando** `expo-navigation-bar` o AndroidX usen la API moderna también en esas
+  versiones, o cuando la versión mínima de la app sea Android 15, donde AndroidX ya la usa.
+  Antes de quitarlo, cambia el tema con la app abierta en un Android 12-14: los iconos tienen que
+  cambiar.
+
+### La guarda de `dismiss()` en `src/components/ui/bottom-sheet.tsx`
+
+- **Por qué existe:** en `@gorhom/bottom-sheet` 5.2.14, un `dismiss()` a una hoja que no está
+  presentada la bloquea, y los `present()` siguientes no hacen nada. Pasa al montarla cerrada y al
+  cerrarla dos veces. `BottomSheet` recuerda si está presentada y la cierra una sola vez. Por eso
+  las pantallas usan `BottomSheet` y nunca gorhom (`_layout.tsx` solo monta su proveedor).
+- **Enlace:**
+  [react-native-bottom-sheet#2669](https://github.com/gorhom/react-native-bottom-sheet/issues/2669).
+  **Figura como cerrada, pero no está arreglada:** la cerró un bot por inactividad y los dos PR que
+  la corregían (#2670 y #2711) se cerraron sin fusionar.
+- **Se quita cuando** una versión posterior a la 5.2.14 lo corrija. Antes de quitarla, comprueba en
+  el teléfono sin la guarda: abrir, cerrar con atrás y volver a abrir. `bottom-sheet.test.tsx`
+  no sirve para esto, porque simula gorhom. El botón atrás es aparte: gorhom no lo atiende y ese
+  código se queda.
+
+## Tema y componentes
+
+- `src/theme/colors.ts` se comprueba contra `docs/design-system.md` en un test. Los demás tokens
+  están en `tokens.ts`. Los componentes toman el color de `useTheme()`, nunca un hex.
+- `src/components/ui/` tiene los componentes base. Un icono nuevo se añade en `phosphor.js`,
+  `phosphor.d.ts` e `icon.tsx`.
+- **`/dev/ui`** los enseña todos y deja elegir el tema. En desarrollo la app abre ahí; no se
+  incluye en el bundle de producción.
 
 ## Requisito de M1: despertar el servidor al abrir la app
 
