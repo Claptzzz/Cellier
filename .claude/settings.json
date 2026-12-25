@@ -1,5 +1,13 @@
 {
   "enabledPlugins": {
     "expo@claude-plugins-official": true
+  },
+  "permissions": {
+    "deny": [
+      "Read(/.env)",
+      "Read(/mobile/.env.local)",
+      "Read(~/.gradle/gradle.properties)",
+      "Read(~/Android/keys/**)"
+    ]
   }
 }

@@ -96,7 +96,8 @@ que huela a decidido, búscalo antes en los documentos del índice de abajo.
     .env.local), tampoco desde un script ni para sacar solo un dato como la longitud. Para
     comprobar que una clave existe, usa `grep -c` sobre su nombre, sin mostrar el valor. Si
     hay que saber si el valor es correcto, lo dice el programa que lo usa (la build, el
-    arranque) o lo comprueba el usuario.
+    arranque) o lo comprueba el usuario. `.claude/settings.json` bloquea la lectura directa con
+    la herramienta Read, pero no un comando de terminal: para eso está esta regla.
 
 Las lecciones de la fase web siguen aplicando: "vacío" contra "todavía no lo sé"; un test
 que pasa a la primera se falsifica; una herramienta que solo dice que sí no se distingue de
@@ -154,7 +155,7 @@ en la raíz de la app, en la banda de nivel y en el estado de la lista.
 | [docs/adr/](docs/adr/) | ADR 009–020, decisiones formales escritas |
 | [docs/adr/020](docs/adr/020-decisiones-de-la-fase-2.md) | Decisiones de base de la fase 2: Android primero, builds locales sin EAS, Expo Router, TanStack Query, tipos desde OpenAPI, sin NativeWind, Phosphor, alcance del móvil, Azure |
 | [infra/README.md](infra/README.md) | Bicep de Azure: qué crea y por qué cabe en el gratuito, la regla de firewall, los logs, las extensiones permitidas de Postgres, el despliegue manual, la revisión única y el arranque en frío |
-| [mobile/README.md](mobile/README.md) | Skills del móvil, cómo instalarlas, lo que queda pendiente de M0 y el requisito de M1 de despertar el servidor |
+| [mobile/README.md](mobile/README.md) | Skills del móvil, cómo instalarlas, cómo compilar y firmar la app, los parches propios y cómo despierta al servidor |
 
 Detalle para agentes, enlazado desde aquí para no cargarlo entero en cada sesión:
 

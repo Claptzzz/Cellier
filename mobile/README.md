@@ -156,20 +156,30 @@ Fuera de desarrollo la app exige `https`.
 - **`/dev/ui`** los enseña todos y deja elegir el tema. En desarrollo la app abre ahí; no se
   incluye en el bundle de producción.
 
-## Requisito de M1: despertar el servidor al abrir la app
+## Despertar el servidor al abrir la app
 
 El backend escala a cero y su arranque en frío tarda 24-28 s
-([cifras](../infra/README.md#arranque-en-frío)). Para que esa espera ocurra mientras la
-persona está en el login:
+([cifras](../infra/README.md#arranque-en-frío)). `src/server/wake.ts` hace que esa espera empiece
+al abrir la app, antes de que la persona haga nada. Pregunta por `/actuator/health`, que es
+público, y no bloquea ninguna pantalla.
 
-- **Lo primero que hace la app al abrirse es un ping a `/actuator/health`.** Es público, así
-  que no necesita sesión, y no bloquea la pantalla de login.
-- **Si el servidor tarda, la app muestra un estado de "despertando el servidor"**, distinto
-  de un error: todavía no se sabe si algo ha fallado.
+| Lo que pasa | Lo que se ve |
+|---|---|
+| Responde en menos de 2 s | Nada. Solo `/dev/ui` enseña ese estado |
+| Pasan 2 s sin respuesta | «Despertando el servidor. Puede tardar medio minuto.» No es un error |
+| 60 s sin respuesta, o no hay red | «El servidor no responde», con «Reintentar» |
 
-La petición se queda en espera mientras la réplica arranca, así que su tiempo límite tiene que
-ser mayor que el arranque en frío. A partir de cuántos segundos se muestra el estado se decide
-en M1.
+- **Un 5xx no es un fallo todavía:** se repite cada 2 s hasta el límite, porque puede ser el proxy
+  de Azure o la base arrancando.
+- **También al volver a primer plano:** Azure lo duerme tras unos minutos sin tráfico. Mientras
+  conteste rápido, el aviso no cambia.
+- **TalkBack anuncia los dos avisos.** La región viva tiene que ser un grupo `accessible`: en un
+  `View` corriente, `accessibilityLiveRegion` no anuncia lo que cambia dentro. Se comprobó en un
+  teléfono; un test solo puede mirar que las dos propiedades estén.
+- **`despertarServidor()` es una promesa compartida.** La sesión tiene que esperarla antes de
+  cada refresh: un canje enviado con el servidor dormido queda medio minuto en el aire, y si
+  Android cierra la app antes de guardar el par nuevo se pierden todas las sesiones
+  ([reglas de sesión](../docs/reglas-sesion.md)).
 
 ## Instalarlas después de clonar
 

@@ -271,7 +271,7 @@ que descargarla, por ejemplo tras un despliegue, ese tiempo se suma y no está m
 **La réplica mínima se descartó.** Con `minReplicas=1` no habría arranque en frío, pero
 incluso en reposo costaría unos USD 122 al año, contra un crédito de USD 100. Se queda en 0.
 La app móvil lo compensa despertando el servidor al abrirse: ver el
-[requisito de M1](../mobile/README.md#requisito-de-m1-despertar-el-servidor-al-abrir-la-app).
+[cómo lo hace](../mobile/README.md#despertar-el-servidor-al-abrir-la-app).
 
 ### Extensiones de PostgreSQL
 
