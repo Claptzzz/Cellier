@@ -1,6 +1,7 @@
 import createClient from 'openapi-fetch';
 
 import { revisarAcceso } from '@/household/access';
+import { servidorRespondio } from '@/server/wake';
 import { fetchConSesion } from '@/session/session';
 
 import { API_URL } from './config';
@@ -14,6 +15,7 @@ export const api = createClient<paths>({ baseUrl: API_URL, fetch: fetchConSesion
 
 api.use({
   onResponse({ request, response }) {
+    servidorRespondio(response.status);
     revisarAcceso(request.url, response.status);
   },
 });

@@ -281,6 +281,12 @@ parece pasar sin probarlo. Hay que tocar con el dedo o crear una pantalla tácti
 - **Los errores de un formulario se dicen con `useAnunciar`** (`components/ui/announce.ts`): una región
   viva que se monta ya con su texto no siempre se lee. Espera un momento para no caer bajo el eco del
   teclado.
+- **La sala de espera pregunta cada 15 s** (`useMisSolicitudes`), solo con la pantalla a la vista y la
+  app en primer plano: cada consulta mantiene encendido el servidor. Al volver a la app pregunta
+  enseguida. No hay avisos con la app cerrada.
+- **Que te aceptaron lo dice `/me`** (`waiting.ts`), y la pantalla no salta: aparece «Entrar a…». Al
+  ver una aceptación nueva se piden los hogares antes de entregar la lista de solicitudes, para no
+  enseñar ni un momento «no tienes un hogar».
 - **Tras crear o pedir ingreso, `irALaEntrada`** vacía la pila, para que «atrás» salga de la app.
 - **`Screen` lleva `KeyboardAvoidingView`:** Android ya no encoge la ventana al abrir el teclado, y
   con la fuente grande tapaba el botón sin poder desplazarse hasta él.
