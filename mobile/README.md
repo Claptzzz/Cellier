@@ -22,6 +22,7 @@ Hace falta Node 26, el **JDK 17** (no el 25 del backend) y el SDK de Android con
 export JAVA_HOME=~/Android/jdk-17 ANDROID_HOME=~/Android/Sdk
 export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
 
+# La primera vez, antes de compilar: "Firmar la app", más abajo.
 cd mobile
 npm ci
 adb reverse tcp:8080 tcp:8080   # el localhost del teléfono pasa a ser el de este equipo
@@ -34,6 +35,38 @@ El backend local tiene que estar corriendo en el 8080. Después de la primera ve
 - **`android/` no se versiona ni se edita a mano:** lo genera Expo desde `app.json`.
 - **Xiaomi:** si la instalación falla con `INSTALL_FAILED_USER_RESTRICTED`, activa «Instalar vía
   USB» en las opciones de desarrollador. A veces se desactiva sola.
+
+### Firmar la app
+
+La app se firma con una clave propia que vive **fuera del repositorio**, la misma para desarrollo
+y para el APK que se reparta. Google solo entrega tokens de Cellier a una app con nuestro
+identificador y una huella registrada, y el `debug.keystore` de la plantilla de Expo es público:
+registrar su huella dejaría que cualquiera se hiciera pasar por la app.
+
+`plugins/with-signing.js` hace que Gradle la lea de `~/.gradle/gradle.properties`, así que
+sobrevive a regenerar `android/`. Si falta, la build se detiene y lo dice.
+
+```bash
+mkdir -p ~/Android/keys
+keytool -genkeypair -v -keystore ~/Android/keys/cellier.keystore -alias cellier \
+  -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Cellier"
+chmod 600 ~/Android/keys/cellier.keystore
+```
+
+```properties
+# ~/.gradle/gradle.properties (chmod 600). La ruta, completa: Gradle no entiende "~".
+CELLIER_KEYSTORE=/home/<usuario>/Android/keys/cellier.keystore
+CELLIER_KEYSTORE_PASSWORD=<la que elegiste>
+```
+
+- **La huella** se registra en Google Cloud Console, en un cliente OAuth de tipo Android del mismo
+  proyecto que el cliente web, con el paquete `io.github.claptzzz.cellier`. Sale de
+  `keytool -list -v -keystore ~/Android/keys/cellier.keystore -alias cellier`. Otra persona que
+  compile con su propia clave necesita su propio cliente.
+- **Guarda una copia de la clave.** Sin ella no se puede actualizar una app ya instalada: hay que
+  desinstalarla, y registrar otra huella.
+- **`INSTALL_FAILED_UPDATE_INCOMPATIBLE`:** la app instalada está firmada con otra clave.
+  Desinstálala una vez con `adb uninstall io.github.claptzzz.cellier`.
 
 ### La URL de la API
 

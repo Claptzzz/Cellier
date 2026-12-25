@@ -92,6 +92,11 @@ que huela a decidido, búscalo antes en los documentos del índice de abajo.
     cellier-mobile-design. Manda en lo visual sobre cualquier otra skill; en lo técnico
     mandan las de Expo y Callstack. impeccable solo se usa para revisar (critique,
     audit, polish), nunca para decidir la estética.
+26. Nunca leas ni imprimas archivos con secretos (gradle.properties, keystores, .env,
+    .env.local), tampoco desde un script ni para sacar solo un dato como la longitud. Para
+    comprobar que una clave existe, usa `grep -c` sobre su nombre, sin mostrar el valor. Si
+    hay que saber si el valor es correcto, lo dice el programa que lo usa (la build, el
+    arranque) o lo comprueba el usuario.
 
 Las lecciones de la fase web siguen aplicando: "vacío" contra "todavía no lo sé"; un test
 que pasa a la primera se falsifica; una herramienta que solo dice que sí no se distingue de
