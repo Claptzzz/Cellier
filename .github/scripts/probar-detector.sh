@@ -25,7 +25,7 @@ base=$(git rev-parse HEAD)
 # comprobar <descripcion> <base> <jobs que corren>
 comprobar() {
   local job esperado salida
-  for job in backend contrato frontend mobile; do
+  for job in backend contrato frontend mobile imagen; do
     esperado=false
     if [[ " $3 " == *" $job "* ]]; then esperado=true; fi
     # Sin "| head": cerraria la tuberia antes de tiempo y daria fallos intermitentes.
@@ -53,22 +53,26 @@ caso() {
   comprobar "$descripcion" "$base" "$jobs"
 }
 
-todos="backend contrato frontend mobile"
+todos="backend contrato frontend mobile imagen"
 caso 'solo mobile' 'mobile' mobile/a.ts
 caso 'solo documentacion' '' docs/arquitectura.md README.md
-caso 'solo backend' 'backend' backend/A.java
-caso 'solo frontend' 'frontend' frontend/a.ts
+caso 'solo backend' 'backend imagen' backend/A.java
+caso 'solo frontend' 'frontend imagen' frontend/a.ts
 caso 'el sistema de diseno' 'mobile' docs/design-system.md
-caso 'la especificacion' 'backend contrato mobile' docs/openapi.json
+caso 'la especificacion' 'backend contrato mobile imagen' docs/openapi.json
 caso 'una excepcion al contrato' 'contrato' .github/excepciones-contrato/x.txt
 caso 'el workflow de CI' "$todos" .github/workflows/ci.yml
-caso 'mobile y backend' 'backend mobile' mobile/a.ts backend/A.java
-caso 'una ruta con tilde' 'backend' 'backend/ración.txt'
+caso 'mobile y backend' 'backend mobile imagen' mobile/a.ts backend/A.java
+caso 'el Dockerfile' 'imagen' Dockerfile
+caso 'lo que excluye el build de la imagen' 'imagen' .dockerignore
+caso 'el workflow que construye la imagen' 'imagen' .github/workflows/deploy-azure.yml
+caso 'infra y su script' '' infra/main.bicep infra/desplegar.sh
+caso 'una ruta con tilde' 'backend imagen' 'backend/ración.txt'
 caso 'un prefijo parecido' '' backend-viejo/A.java
 
 git reset -q --hard "$base"
 git mv backend/A.java mobile/A.java && git commit -qm mover
-comprobar 'mover un archivo de backend a mobile' "$base" 'backend mobile'
+comprobar 'mover un archivo de backend a mobile' "$base" 'backend mobile imagen'
 
 caso 'preparacion: solo mobile' 'mobile' mobile/a.ts
 comprobar 'sin base' '' "$todos"
@@ -76,6 +80,18 @@ comprobar 'base inexistente' 0000000000000000000000000000000000000000 "$todos"
 posterior=$(git rev-parse HEAD)
 git reset -q --hard "$base"
 comprobar 'base posterior a HEAD' "$posterior" "$todos"
+
+# Con un tercer argumento compara hasta ese commit y no hasta HEAD.
+caso 'preparacion: backend encima' 'backend imagen' backend/A.java
+con_backend=$(git rev-parse HEAD)
+git reset -q --hard "$base"
+salida=$("$detector" imagen "$base" "$con_backend")
+if [ "${salida%%$'\n'*}" = correr=true ]; then
+  echo "ok     compara hasta el commit pedido, no hasta HEAD"
+else
+  echo "FALLA  ignoro el commit pedido: '$salida'"
+  fallos=$((fallos + 1))
+fi
 
 codigo=0
 "$detector" inventado "$base" > /dev/null 2>&1 || codigo=$?

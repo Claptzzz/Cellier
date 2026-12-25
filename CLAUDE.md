@@ -7,7 +7,8 @@ arquitectura de sistemas.
   empaquetados en un único JAR. API REST documentada con OpenAPI.
 - **Fase 2, en curso:** app móvil en `/mobile` (Expo, React Native, TypeScript). El backend
   ya está migrado a Azure (Container Apps + PostgreSQL Flexible Server): CI en verde en
-  `main` sube la imagen y el despliegue es manual, con `infra/desplegar.sh`. `/backend` y
+  `main` sube la imagen (si cambió algo que entre en ella) y el despliegue es manual, con
+  `infra/desplegar.sh`. `/backend` y
   `/frontend` siguen igual; la web se mantiene dentro del JAR. Las
   decisiones de base de la fase están en
   [ADR 020](docs/adr/020-decisiones-de-la-fase-2.md).

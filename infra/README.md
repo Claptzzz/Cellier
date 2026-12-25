@@ -23,8 +23,8 @@ alta disponibilidad, backup geo-redundante y perfiles dedicados de Container App
 > **Estado: el despliegue es manual.** La infraestructura está desplegada y la app corre,
 > pero la identidad con la que GitHub Actions entra en Azure no se puede crear: el tenant
 > de Entra de la universidad superó su cupo de objetos de directorio. Cada push a `main`
-> con CI en verde sube la imagen a `ghcr.io` y deja en el resumen del workflow el comando
-> para desplegarla con [`infra/desplegar.sh`](desplegar.sh). Ver
+> con CI en verde que cambia algo de la imagen la sube a `ghcr.io` y deja en el resumen del
+> workflow el comando para desplegarla con [`infra/desplegar.sh`](desplegar.sh). Ver
 > [Despliegue manual](#despliegue-manual-el-tenant-no-deja-crear-la-identidad).
 
 ## Orden del primer despliegue
@@ -51,8 +51,9 @@ workflow de despliegue. Por eso el primer despliegue sigue este orden:
 La web estuvo antes en Railway: sus datos eran de prueba, no se migró nada y el servicio
 está apagado.
 
-Con la identidad y `AZURE_OIDC_ENABLED=true`, cada push a `main` con CI en verde despliega
-solo. Sin ellas, cada push deja la imagen en `ghcr.io` y el comando en el resumen.
+Con la identidad y `AZURE_OIDC_ENABLED=true`, cada push a `main` con CI en verde que cambia
+algo de la imagen despliega solo. Sin ellas, deja la imagen en `ghcr.io` y el comando en el
+resumen.
 
 ## 1. Preparar la suscripción
 
@@ -447,11 +448,26 @@ crea aquí. Para subir el tope: `--parameters logDailyCapGb=0.15`. 0,16 GB/día 
 ## Entrega continua: GitHub Actions
 
 `.github/workflows/deploy-azure.yml` se dispara cuando **termina** el workflow `CI` sobre un
-push a `main`, y solo si terminó en verde. No corre en paralelo con CI. Tiene tres jobs;
-tras `imagen` corre **exactamente uno** de los otros dos, según la variable de repositorio
+push a `main`, y solo si terminó en verde. No corre en paralelo con CI. Tiene cuatro jobs.
+Si `decidir` dice que no hay imagen nueva, los demás se saltan. Si la hay, tras `imagen`
+corre **exactamente uno** de los otros dos, según la variable de repositorio
 `AZURE_OIDC_ENABLED`:
 
-1. **`imagen`**:
+1. **`decidir`**: mira si cambió algo que entre en la imagen.
+   - **Qué rutas entran** lo sabe
+     [`detectar-cambios.sh`](../.github/scripts/detectar-cambios.sh), el mismo detector de
+     CI: las del backend y las del frontend, heredadas y no copiadas, más `Dockerfile`,
+     `.dockerignore` y este workflow. Un merge solo de `/mobile` o de documentación no
+     construye nada, y el resumen dice qué imagen sigue vigente. Cambiar el detector, `ci.yml`
+     o `docs/openapi.json` sí construye, aunque no entren en la imagen: ante la duda, se
+     construye.
+   - **Con qué compara**: con el último commit de `main` que tiene imagen
+     ([`ultima-imagen.sh`](../.github/scripts/ultima-imagen.sh)), no con el último CI en
+     verde. Si la imagen de un cambio de backend falla, o GitHub descarta su ejecución en
+     cola, el siguiente merge solo de `/mobile` la construye. Comparando con CI en verde, ese
+     backend se quedaría sin imagen y sin aviso.
+   - Si no se puede averiguar, se construye.
+2. **`imagen`**:
    - Hace checkout del commit exacto que verificó CI (`workflow_run.head_sha`). Usar
      `github.sha` sería un error: es la punta de `main` en ese momento, que puede ser un
      commit posterior sin verificar.
@@ -460,7 +476,7 @@ tras `imagen` corre **exactamente uno** de los otros dos, según la variable de 
      en silencio. Con esa comprobación falla.
    - Construye con el `Dockerfile` y sube `ghcr.io/claptzzz/cellier:<sha>`. **Nunca**
      `latest`.
-2. **`desplegar`**, en el entorno `produccion`, solo si `AZURE_OIDC_ENABLED` vale `true`
+3. **`desplegar`**, en el entorno `produccion`, solo si `AZURE_OIDC_ENABLED` vale `true`
    (sin distinguir mayúsculas). **Hoy está desactivado**: ver
    [Despliegue manual](#despliegue-manual-el-tenant-no-deja-crear-la-identidad).
    - Inicia sesión en Azure por OIDC.
@@ -471,7 +487,7 @@ tras `imagen` corre **exactamente uno** de los otros dos, según la variable de 
      `"status":"UP"` en `https://<fqdn>/actuator/health`. Reintenta porque, con escala a
      cero, la primera petición espera el arranque en frío.
    - Si algo falla después del login, vuelca los logs del sistema y de la consola.
-3. **`despliegue-manual`**, cuando `AZURE_OIDC_ENABLED` no vale `true` (vacía o con
+4. **`despliegue-manual`**, cuando `AZURE_OIDC_ENABLED` no vale `true` (vacía o con
    cualquier otro valor). No toca Azure ni tiene permisos. Deja una anotación de aviso
    *Despliegue manual pendiente* en la ejecución y escribe en el resumen del job la imagen,
    el motivo (variable sin definir, o el valor que tiene) y el comando exacto:
@@ -503,6 +519,8 @@ tienen que pasar y casos que tienen que fallar:
   --memory 1g`) y un Postgres con TLS obligatorio. Espera el arranque y pasa. Falla con la
   base caída (503 `DOWN`), sin servidor y con un 200 cuyo cuerpo dice `DOWN`.
 - **El guardia del SHA**: falla con un SHA vacío y con un checkout en otro commit.
+- **`decidir`**: sus rutas las prueba `probar-detector.sh` y la elección del commit con el que
+  compara, `probar-desplegar.sh`. Los dos corren en CI.
 
 ### Revisiones: una sola, `cellier--latest`
 
@@ -720,18 +738,28 @@ job `desplegar`.
 
 Hace lo mismo que el job `desplegar`, con la sesión de `az` de quien lo ejecuta:
 
-1. Elige el commit: el que se le pasa, o la punta de `main` en el remoto (`git ls-remote
-   origin`, no la copia local de `origin/main`, que puede estar atrasada).
-2. Comprueba que `ghcr.io/claptzzz/cellier:<sha>` existe y se descarga **sin
-   credenciales**, igual que la descarga Azure. Si no existe, el job `imagen` no la subió, y
-   ese job solo corre tras CI en verde en `main`: es la garantía de que se despliega un
-   commit verificado. Distingue entre imagen inexistente (404) y paquete privado o
-   inexistente (el registro niega el token anónimo).
+1. Elige el commit: el que se le pasa, o la punta de `main` en el remoto (`git fetch origin
+   main`, no la copia local de `origin/main`, que puede estar atrasada).
+2. Elige la imagen, según la tabla de abajo. Solo usa imágenes que `ghcr.io` sirve **sin
+   credenciales**, igual que la descarga Azure. Las sube el job `imagen`, que solo corre tras
+   CI en verde en `main`: es la garantía de que se despliega un commit verificado. Si
+   `ghcr.io` no responde o el paquete es privado, no despliega nada.
 3. Comprueba la sesión de `az` e imprime la suscripción y la imagen que corre ahora.
 4. `az containerapp update --image`, y después los mismos scripts que el workflow:
    [`esperar-revision.sh`](../.github/scripts/esperar-revision.sh) y
    [`verificar-health.sh`](../.github/scripts/verificar-health.sh). Si algo falla después
    de tocar Azure, vuelca los logs del sistema y de la consola.
+
+No todos los commits de `main` tienen imagen, así que el paso 2 tiene tres salidas:
+
+| El commit pedido | Qué hace |
+|---|---|
+| Tiene imagen | La despliega |
+| No la tiene, y desde la última publicada no cambió nada que entre en ella | Despliega esa última, y dice cuál es y por qué equivale |
+| No la tiene, y sí cambió algo | **Se niega.** CI o el job `imagen` siguen en marcha, o fallaron. Dice qué archivo cambió y da el comando para la última publicada, por si es la que quieres |
+
+Se niega porque desplegar sin más «la última que haya» pondría el código viejo mientras crees
+haber subido el nuevo.
 
 Sale con 0 solo si la revisión nueva está lista con esa imagen y `/actuator/health`
 responde 200 con `"status":"UP"`. No hace falta la extensión `containerapp` de `az`:
@@ -751,7 +779,7 @@ az login                                  # una vez
 bash; no lo cargues con `source`. Lo que cambia es la sintaxis de alrededor:
 
 ```fish
-./infra/desplegar.sh (git rev-parse origin/main)       # sustitución de comandos de fish
+./infra/desplegar.sh (git rev-parse HEAD)              # sustitución de comandos de fish
 INTENTOS=10 ./infra/desplegar.sh                        # VAR=valor delante, desde fish 3.1
 env AZURE_CONTAINER_APP=otra ./infra/desplegar.sh <sha> # equivalente con env
 bash infra/desplegar.sh <sha>                           # si se perdió el bit de ejecución
@@ -761,7 +789,13 @@ Variables opcionales: `AZURE_RESOURCE_GROUP` (`rg-cellier`), `AZURE_CONTAINER_AP
 (`cellier`), `IMAGEN_REPO` (`ghcr.io/claptzzz/cellier`), y las de los dos scripts de
 verificación (`ESPERA_MAX_S`, `INTENTOS`, `TIMEOUT_S`...).
 
-**Probado** con un `az` falso que registra cada llamada, en diez casos. En los cinco
+**La elección de la imagen se prueba en CI** (job `filtros`) con
+[`probar-desplegar.sh`](../.github/scripts/probar-desplegar.sh), que usa un `az` y un `ghcr.io`
+falsos: la equivalente, la negativa, la vuelta atrás y el registro caído. Cuando se niega,
+exige que no haya **ninguna** llamada a `az`. Se falsificó: si se quita la negativa y el script
+despliega la última imagen habiendo cambios pendientes, falla.
+
+**El resto se probó a mano**, antes de ese cambio, con un `az` falso que registra cada llamada, en diez casos. En los cinco
 primeros se exige que **no haya ninguna llamada a `az`**: dos argumentos, un nombre de rama
 en vez de SHA, un SHA corto que no está en el repo, una imagen inexistente y un paquete sin
 acceso anónimo. Luego: sin sesión (exige que no se llame a `update`), `update` que falla,
@@ -801,7 +835,7 @@ Cuando la identidad exista:
 1. Sigue [Identidad federada](#identidad-federada-para-github-actions) y
    [Entorno `produccion`](#entorno-produccion-y-variables-de-github).
 2. `gh variable set AZURE_OIDC_ENABLED --body true`.
-3. El siguiente push a `main` con CI en verde despliega solo, y `despliegue-manual` deja de
+3. El siguiente push a `main` con CI en verde que cambie algo de la imagen despliega solo, y `despliegue-manual` deja de
    correr. `infra/desplegar.sh` sigue sirviendo para volver a una imagen anterior.
 
 ## 5. Google Cloud Console: el origen nuevo
