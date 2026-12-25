@@ -2,6 +2,7 @@ const preset = require('jest-expo/android/jest-preset');
 
 // Jest no carga los .env de Expo, y src/api/config.ts falla sin URL.
 process.env.EXPO_PUBLIC_API_URL = 'https://api.test';
+process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID = 'web.apps.googleusercontent.com';
 
 /** @type {import('jest').Config} */
 module.exports = {

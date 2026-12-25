@@ -1,5 +1,4 @@
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -44,19 +43,7 @@ export function AvisoServidor() {
   );
 }
 
-export function ServerStatus() {
-  return (
-    <SafeAreaView style={styles.pantalla}>
-      <Text variant="titulo" accessibilityRole="header">
-        Cellier
-      </Text>
-      <AvisoServidor />
-    </SafeAreaView>
-  );
-}
-
 const styles = StyleSheet.create({
-  pantalla: { flex: 1, gap: espacio[3], padding: espacio[4] },
   aviso: { gap: espacio[2] },
   fila: { flexDirection: 'row', alignItems: 'center', gap: espacio[3] },
   texto: { flexShrink: 1 },

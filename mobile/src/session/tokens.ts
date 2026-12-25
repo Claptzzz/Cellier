@@ -44,6 +44,24 @@ export function guardarPar(par: Par): Promise<void> {
   return SecureStore.setItemAsync(CLAVE, serializar(par));
 }
 
+/** Guarda en el mismo almacén cifrado los refresh token que falta revocar. */
+const CLAVE_PENDIENTES = 'cellier.revocaciones';
+
+export async function leerPendientes(): Promise<string[]> {
+  try {
+    const valor: unknown = JSON.parse((await SecureStore.getItemAsync(CLAVE_PENDIENTES)) ?? '[]');
+    return Array.isArray(valor) ? valor.filter((token) => typeof token === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function guardarPendientes(tokens: readonly string[]): Promise<void> {
+  return tokens.length === 0
+    ? SecureStore.deleteItemAsync(CLAVE_PENDIENTES)
+    : SecureStore.setItemAsync(CLAVE_PENDIENTES, JSON.stringify(tokens));
+}
+
 export function borrarPar(): Promise<void> {
   return SecureStore.deleteItemAsync(CLAVE);
 }

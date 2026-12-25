@@ -63,6 +63,9 @@ CELLIER_KEYSTORE_PASSWORD=<la que elegiste>
   proyecto que el cliente web, con el paquete `io.github.claptzzz.cellier`. Sale de
   `keytool -list -v -keystore ~/Android/keys/cellier.keystore -alias cellier`. Otra persona que
   compile con su propia clave necesita su propio cliente.
+- **Google abre el selector, pero falla al elegir la cuenta:** el paquete o la huella registrados
+  no coinciden, letra por letra (nos pasó con un punto de más al final del paquete). Lo dice
+  `adb logcat`, con `UNREGISTERED_ON_API_CONSOLE`; a la app solo le llega un error genérico.
 - **Guarda una copia de la clave.** Sin ella no se puede actualizar una app ya instalada: hay que
   desinstalarla, y registrar otra huella.
 - **`INSTALL_FAILED_UPDATE_INCOMPATIBLE`:** la app instalada está firmada con otra clave.
@@ -73,6 +76,9 @@ CELLIER_KEYSTORE_PASSWORD=<la que elegiste>
 `EXPO_PUBLIC_API_URL`, que se inlina al compilar: `.env.development` apunta al backend local y
 `.env.production`, a Azure. Para usar otra en tu máquina, crea `.env.local`, que no se versiona.
 Fuera de desarrollo la app exige `https`.
+
+En los mismos archivos está `EXPO_PUBLIC_GOOGLE_CLIENT_ID`: el cliente OAuth **web**, no el de
+Android, porque es el `aud` que comprueba el backend. No es un secreto.
 
 ## Comandos
 
@@ -154,8 +160,9 @@ Fuera de desarrollo la app exige `https`.
   recalcula sus contrastes. Los demás tokens están en `tokens.ts`. Los componentes toman el color de `useTheme()`, nunca un hex.
 - `src/components/ui/` tiene los componentes base. Un icono nuevo se añade en `phosphor.js`,
   `phosphor.d.ts` e `icon.tsx`.
-- **`/dev/ui`** los enseña todos y deja elegir el tema. En desarrollo la app abre ahí; no se
-  incluye en el bundle de producción.
+- **`/dev/ui`** los enseña todos y deja elegir el tema. En desarrollo se abre con
+  `adb shell am start -a android.intent.action.VIEW -d cellier://dev/ui`, con la app ya abierta; no
+  se incluye en el bundle de producción.
 
 ## Despertar el servidor al abrir la app
 
@@ -197,20 +204,49 @@ renueva; `apiPublica` es solo para `/auth/**`. `useSesion()` dice `cargando`, `a
   de iOS; en Android se guardaron 8000 sin problema. La más grande posible mide 1211 y los tests
   fallan por encima de 1536: `tokens.test.ts` aquí y `TokenServiceTest` en el backend.
 
-Los tests de la ventana de gracia usan el código de la app contra el backend con el perfil `test`
+- **Las rutas dependen de la sesión** (`src/app/_layout.tsx`): `login` si está cerrada, lo demás si
+  está abierta, y el fondo vacío mientras es `cargando`.
+- **Cerrar sesión funciona sin red.** El refresh token se apunta en `cellier.revocaciones` (también
+  en `expo-secure-store`) antes de borrar el par, y se quita cuando el servidor contesta. Lo
+  pendiente se manda en cuanto el servidor responde: al abrir la app, al volver a ella o con
+  «Reintentar».
+- **Nunca se revoca durante un canje.** Se espera a que termine y se revoca también el par nuevo:
+  si no, el canje contaría como reuso y cerraría todas las sesiones de la persona.
+- **Al cerrarse la sesión se vacía la caché** de TanStack Query (`src/query/session.ts`).
+
+### Inicio de sesión con Google
+
+`modules/google-sign-in` es un módulo propio sobre Credential Manager
+([ADR 020](../docs/adr/020-decisiones-de-la-fase-2.md), punto 10). Da el ID token, o `null` si la
+persona cancela.
+
+- **Google llama «cancelado» a cosas que no lo son.** Un rechazo suyo también llega como
+  `GetCredentialCancellationException` («Account reauth failed»). El módulo mira el mensaje: solo
+  calla si dice que se canceló.
+- **`googleid` se queda en la 1.2.0.** La 1.2.1 está publicada con Kotlin 2.4 y el compilador del
+  SDK 58 no la puede leer.
+
+### Tests contra un backend de verdad
+
+Los tests de la ventana de gracia y de la revocación usan el código de la app contra el backend con el perfil `test`
 y su Postgres efímero, y tardan algo más de un minuto porque esperan los 60 s de verdad. No los
 corre el CI: allí la ventana la cubre `RefreshTokenGraceIntegrationTest`.
 
 ```bash
 # Desde la raíz, con el JAR ya compilado y JDK 25
 docker compose -f docker-compose.e2e.yml up -d --wait
-SPRING_PROFILES_ACTIVE=test java -jar backend/target/cellier-0.0.1-SNAPSHOT.jar
+# Las variables van escritas porque el backend lee el .env de la raíz, que apunta a otra base
+DB_HOST=localhost DB_PORT=5555 DB_NAME=cellier_e2e DB_USER=cellier DB_PASSWORD=cellier \
+  SPRING_PROFILES_ACTIVE=test java -jar backend/target/cellier-0.0.1-SNAPSHOT.jar
 # En otra terminal, en mobile/
 npm run test:backend
 ```
 
-**Pendiente para el PR 4 de M1:** probar en el teléfono, con TalkBack activado, «Reintentar» y el
-inicio de sesión completo.
+### Probar con TalkBack desde `adb`
+
+`adb shell input tap` y `input swipe` **se saltan TalkBack**: pulsan directamente, así que la prueba
+parece pasar sin probarlo. Hay que tocar con el dedo o crear una pantalla táctil virtual con
+`adb shell uinput`. `uiautomator dump` tampoco sirve: desconecta TalkBack mientras se ejecuta.
 
 ## Instalarlas después de clonar
 

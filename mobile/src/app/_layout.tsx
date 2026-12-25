@@ -2,23 +2,34 @@ import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ToastHost } from '@/components/ui/toast';
 import { crearQueryClient } from '@/query/client';
 import { conectarFoco } from '@/query/focus';
+import { conectarSesion } from '@/query/session';
 import { mantenerDespierto } from '@/server/wake';
-import { restaurarSesion } from '@/session/session';
+import { restaurarSesion, useSesion } from '@/session/session';
 import { ThemeProvider, useTheme } from '@/theme/theme';
 
 function Pantallas() {
   const { colores } = useTheme();
+  const sesion = useSesion();
+  // Todavía no se sabe: ni el login ni la app, para no enseñar un momento la que no toca.
+  if (sesion === 'cargando') {
+    return <View style={[styles.raiz, { backgroundColor: colores.surface }]} />;
+  }
   return (
     <Stack
       screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colores.surface } }}
     >
-      <Stack.Screen name="index" />
+      <Stack.Protected guard={sesion === 'abierta'}>
+        <Stack.Screen name="index" />
+      </Stack.Protected>
+      <Stack.Protected guard={sesion === 'cerrada'}>
+        <Stack.Screen name="login" />
+      </Stack.Protected>
       <Stack.Protected guard={__DEV__}>
         <Stack.Screen name="dev/ui" />
       </Stack.Protected>
@@ -28,7 +39,9 @@ function Pantallas() {
 
 export default function RootLayout() {
   const [queryClient] = useState(crearQueryClient);
-  // Lo primero, sin esperar a ninguna pantalla: el servidor puede estar dormido.
+  // Antes que el ping, para enterarse de cuándo responde.
+  useEffect(() => conectarSesion(queryClient), [queryClient]);
+  // Sin esperar a ninguna pantalla: el servidor puede estar dormido.
   useEffect(() => mantenerDespierto(), []);
   useEffect(() => void restaurarSesion(), []);
   useEffect(() => conectarFoco(), []);
