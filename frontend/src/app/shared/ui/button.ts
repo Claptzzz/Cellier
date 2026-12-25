@@ -23,11 +23,13 @@ const VARIANTS: Record<ButtonVariant, string> = {
     'hover:brightness-110 active:brightness-95',
 };
 
+// Por debajo de 256px (375 al 200% de zoom) la etiqueta se parte en líneas en vez de
+// cortarse, y el alto pasa de fijo a mínimo para darle sitio.
 const SIZES: Record<ButtonSize, string> = {
-  sm: 'h-9 px-3 text-[13px] gap-1.5',
-  md: 'h-11 px-4 text-[15px] gap-2',
+  sm: 'h-9 max-[256px]:h-auto max-[256px]:min-h-9 max-[256px]:py-1.5 px-3 text-[13px] gap-1.5',
+  md: 'h-11 max-[256px]:h-auto max-[256px]:min-h-11 max-[256px]:py-2 px-4 text-[15px] gap-2',
   // 48px: primaria a ancho completo en móvil, cómoda a una mano.
-  lg: 'h-12 px-5 text-[15px] gap-2',
+  lg: 'h-12 max-[256px]:h-auto max-[256px]:min-h-12 max-[256px]:py-2 px-5 text-[15px] gap-2',
 };
 
 @Component({
@@ -47,7 +49,7 @@ const SIZES: Record<ButtonSize, string> = {
       } @else if (icon()) {
         <ui-icon [name]="icon()!" [size]="size() === 'sm' ? 16 : 18" />
       }
-      <span class="truncate"><ng-content /></span>
+      <span class="truncate max-[256px]:whitespace-normal"><ng-content /></span>
     </ng-template>
 
     <!-- Un enlace DESHABILITADO cae a la rama del botón a propósito. El atributo

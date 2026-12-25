@@ -139,7 +139,7 @@ const MIN_SEARCH = 1;
           [ngModel]="quantity()"
           (ngModelChange)="quantity.set($event)" />
 
-        <div class="flex justify-end gap-2 pt-1">
+        <div class="flex flex-wrap justify-end gap-2 pt-1">
           <ui-button variant="secondary" (pressed)="close()">Cancelar</ui-button>
           <ui-button type="submit" [loading]="saving()">Agregar</ui-button>
         </div>

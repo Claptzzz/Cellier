@@ -79,7 +79,7 @@ interface Sumado {
           @if (chosen(); as item) {
             <div class="flex flex-col gap-3 rounded-md border border-border bg-surface-sunken p-3">
               <p class="text-[15px] font-medium text-text">{{ item.product.name }}</p>
-              <div class="flex items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
                 <span class="text-[13px] text-text-muted">
                   Tienes {{ format(item.quantity) }} {{ unitOf(item) }}
                 </span>
@@ -91,7 +91,7 @@ interface Sumado {
                   label="Cuánto sumar"
                   (changed)="amount.set($event.value)" />
               </div>
-              <div class="flex justify-end gap-2">
+              <div class="flex flex-wrap justify-end gap-2">
                 <ui-button variant="secondary" (pressed)="cancelChoice()">Otro</ui-button>
                 <ui-button [disabled]="amount() <= 0" (pressed)="commit()">Sumar</ui-button>
               </div>
@@ -131,7 +131,7 @@ interface Sumado {
             </div>
           }
 
-          <div class="flex justify-end gap-2 pt-1">
+          <div class="flex flex-wrap justify-end gap-2 pt-1">
             <ui-button variant="secondary" (pressed)="finish()">
               {{ added().length > 0 ? 'Terminar' : 'Cancelar' }}
             </ui-button>

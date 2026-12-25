@@ -71,7 +71,7 @@ import type { QuantityChange } from '../../shared/ui/quantity-stepper';
           </div>
         </button>
 
-        <div class="flex flex-none items-center gap-2">
+        <div class="flex max-w-full flex-none flex-wrap items-center gap-2">
           <!-- El objetivo, cuando lo hay, y a la izquierda del control para que se lea
                «4 … de 12». Es el canal que la banda no puede dar: sin color, una banda llena
                y una sin objetivo son el mismo gris a plena altura, y son los dos extremos

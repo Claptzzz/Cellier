@@ -66,6 +66,9 @@ async function comprobarFrescura(browser) {
 }
 
 const VIEWPORTS = { '375': { width: 375, height: 812 }, '1440': { width: 1440, height: 900 } };
+// 375 al 200% de zoom: el navegador HALVA el viewport CSS. De momento solo lo miden la despensa
+// y /dev/ui; las pantallas que faltan estan en docs/frontend-verificacion.md.
+const ZOOM_200 = { '188': { width: 188, height: 812 } };
 const THEMES = ['light', 'dark'];
 // El hogar vive en la URL desde el Incremento 3, asi que las rutas de seccion
 // llevan su id. `/pantry` sigue existiendo como redireccion desde las URLs
@@ -686,7 +689,7 @@ const ESCENAS_DESPENSA = [
 ];
 
 for (const escena of ESCENAS_DESPENSA) {
-  for (const [label, vp] of Object.entries(VIEWPORTS)) {
+  for (const [label, vp] of Object.entries({ ...VIEWPORTS, ...ZOOM_200 })) {
     for (const theme of THEMES) {
       const context = await browser.newContext({
         viewport: { width: vp.width, height: vp.height },

@@ -82,7 +82,8 @@ export class Badge {
     [
       'inline-flex items-center gap-1 rounded-full border py-0.5',
       this.resolvedIcon() ? 'pl-1.5 pr-2' : 'px-2',
-      'text-[12px] font-medium leading-5 whitespace-nowrap',
+      // Al 200% de zoom una etiqueta larga no cabe en una línea: se parte, no se sale.
+      'text-[12px] font-medium leading-5 whitespace-nowrap max-[256px]:whitespace-normal',
       TONES[this.tone()],
     ].join(' '),
   );
