@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,10 +16,19 @@ import { QuantityStepper } from '@/components/ui/quantity-stepper';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { showToast } from '@/components/ui/toast';
+import { intentarDespertar, useServidor } from '@/server/wake';
 import { MODOS, useTheme } from '@/theme/theme';
 import { espacio, tamano } from '@/theme/tokens';
 
-import { EstadoServidor } from './server-status';
+import { AvisoServidor } from './server-status';
+
+/** Las pantallas reales no dicen nada en estos dos estados. Aquí sí, para poder verlos. */
+function EstadoServidor() {
+  const estado = useServidor();
+  if (estado === 'comprobando') return <Badge label="Comprobando el servidor" />;
+  if (estado === 'listo') return <Badge tone="ok" label="El servidor responde" />;
+  return null;
+}
 
 function Seccion({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
@@ -82,7 +90,6 @@ function Fila({ nombre, cantidad, unidad, objetivo, estado, aviso }: Articulo) {
 export function UiReference() {
   const { modo, setModo, colores } = useTheme();
   const insets = useSafeAreaInsets();
-  const queryClient = useQueryClient();
   const [nombre, setNombre] = useState('');
   const [leche, setLeche] = useState(1.5);
   const [ultimo, setUltimo] = useState('Sin cambios todavía');
@@ -112,6 +119,7 @@ export function UiReference() {
 
         <Seccion titulo="Servidor">
           <EstadoServidor />
+          <AvisoServidor />
           <Text variant="nota" tone="textMuted">
             {API_URL}
           </Text>
@@ -119,7 +127,7 @@ export function UiReference() {
             label="Volver a comprobar"
             variant="secondary"
             icon="arrows-clockwise"
-            onPress={() => void queryClient.resetQueries({ queryKey: ['health'] })}
+            onPress={intentarDespertar}
           />
         </Seccion>
 

@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ToastHost } from '@/components/ui/toast';
 import { crearQueryClient } from '@/query/client';
 import { conectarFoco } from '@/query/focus';
+import { mantenerDespierto } from '@/server/wake';
 import { ThemeProvider, useTheme } from '@/theme/theme';
 
 function Pantallas() {
@@ -26,6 +27,8 @@ function Pantallas() {
 
 export default function RootLayout() {
   const [queryClient] = useState(crearQueryClient);
+  // Lo primero, sin esperar a ninguna pantalla: el servidor puede estar dormido.
+  useEffect(() => mantenerDespierto(), []);
   useEffect(() => conectarFoco(), []);
 
   return (
