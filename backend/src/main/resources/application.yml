@@ -145,6 +145,8 @@ spring:
     password: ${DB_PASSWORD:cellier}
 
 cellier:
+  # Con otra base la aplicación no arranca: ver EphemeralDatabaseGuard.
+  require-ephemeral-database: true
   auth:
     google:
       # El login real con Google no se usa en E2E: TestSupportController lo reemplaza.

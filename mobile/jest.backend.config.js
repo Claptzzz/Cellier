@@ -9,5 +9,6 @@ module.exports = {
   ...base,
   roots: ['<rootDir>/src'],
   testMatch: ['**/*.backend.ts'],
+  globalSetup: '<rootDir>/jest.backend.setup.js',
   testEnvironment: '<rootDir>/jest.backend.environment.js',
 };

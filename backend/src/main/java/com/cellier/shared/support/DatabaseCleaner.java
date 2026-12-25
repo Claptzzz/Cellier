@@ -3,6 +3,7 @@ package com.cellier.shared.support;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.EntityTransaction;
+import org.hibernate.Session;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -65,10 +66,13 @@ public final class DatabaseCleaner {
     /**
      * Borra todas las filas de todas las tablas del dominio, validando primero que
      * {@link #DELETION_ORDER} sigue describiendo el esquema real.
+     *
+     * <p>Antes que nada comprueba que es la base efímera: {@link EphemeralDatabase}.
      */
     public static void cleanAll(EntityManagerFactory entityManagerFactory) {
         EntityManager em = entityManagerFactory.createEntityManager();
         try {
+            em.unwrap(Session.class).doWork(EphemeralDatabase::require);
             verifyCoversAllTables(DELETION_ORDER, liveTables(em));
             verifyOrderRespectsForeignKeys(DELETION_ORDER, foreignKeys(em));
 

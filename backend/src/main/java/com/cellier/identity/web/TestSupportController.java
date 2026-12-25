@@ -9,18 +9,23 @@ import com.cellier.identity.domain.User;
 import com.cellier.identity.dto.AuthResponse;
 import com.cellier.identity.dto.TestLoginRequest;
 import com.cellier.shared.support.DatabaseCleaner;
+import com.cellier.shared.support.EphemeralDatabase;
 import io.swagger.v3.oas.annotations.Hidden;
+import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.validation.Valid;
+import org.hibernate.Session;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Atajos de autenticación y de estado, SOLO para las pruebas end-to-end de Playwright.
@@ -35,8 +40,8 @@ import java.util.Locale;
  * previo al login— y no en ningún otro sitio, y por eso el perfil se llama {@code test} y no
  * algo más fácil de activar por accidente, como {@code dev}.
  *
- * <p>Ambas rutas presuponen un Postgres efímero dedicado a E2E, nunca la base de desarrollo:
- * {@code reset} borra el esquema entero.
+ * <p>{@code reset} borra el esquema entero, así que con este perfil la aplicación no arranca si
+ * la base no es la efímera: {@link EphemeralDatabase}.
  */
 @RestController
 @RequestMapping("/api/v1/auth/test")
@@ -95,6 +100,18 @@ public class TestSupportController {
     public ResponseEntity<Void> reset() {
         DatabaseCleaner.cleanAll(entityManagerFactory);
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Dice que la base es la efímera, comprobándolo otra vez. Lo pregunta {@code npm run
+     * test:backend} antes de crear nada: un JAR anterior a esta comprobación responde 404.
+     */
+    @GetMapping(path = "/database", produces = MediaType.APPLICATION_JSON_VALUE)
+    public Map<String, Boolean> database() {
+        try (EntityManager em = entityManagerFactory.createEntityManager()) {
+            em.unwrap(Session.class).doWork(EphemeralDatabase::require);
+        }
+        return Map.of("ephemeral", true);
     }
 
     private static String displayNameOrEmail(TestLoginRequest request, String email) {

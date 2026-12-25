@@ -15,6 +15,8 @@ public class PostgresTestcontainerConfig {
     @Bean
     @ServiceConnection
     PostgreSQLContainer<?> postgresContainer() {
-        return new PostgreSQLContainer<>("postgres:16-alpine");
+        return new PostgreSQLContainer<>("postgres:16-alpine")
+                // fsync=off es lo que ya ponía Testcontainers; la marca, la que pide EphemeralDatabase.
+                .withCommand("postgres", "-c", "fsync=off", "-c", "cellier.efimera=on");
     }
 }

@@ -376,7 +376,8 @@ npm run e2e:ui        # modo interactivo de Playwright
 `npm run e2e` levanta antes un Postgres efímero dedicado (`docker-compose.e2e.yml`, puerto
 5555, **nunca** el de desarrollo) y arranca el backend con el perfil `test`, que habilita un
 login sin pasar por Google y un endpoint de reseteo de esquema — ambos inexistentes fuera de
-ese perfil. Al terminar, `global-teardown` baja el contenedor. No hace falta el backend ni el
+ese perfil. Con ese perfil el backend **no arranca si la base no es la efímera**: la reconoce por el
+ajuste `cellier.efimera=on` con el que se levanta su Postgres. Al terminar, `global-teardown` baja el contenedor. No hace falta el backend ni el
 frontend ya corriendo: Playwright arranca los suyos.
 
 ## Integración continua
