@@ -171,7 +171,7 @@ const SKELETON_ROWS = 6;
 
           <!-- ============ SE ACABÓ ============
                No se ocultan. Saber qué falta es justamente lo que se viene a mirar antes
-               de salir a comprar, así que van atenuados y al final, nunca fuera. -->
+               de salir a comprar, así que van al final y con su etiqueta, nunca fuera. -->
           @if (store.gone().length > 0) {
             <section class="flex flex-col gap-2" aria-labelledby="titulo-se-acabo">
               <div class="flex items-baseline gap-2">

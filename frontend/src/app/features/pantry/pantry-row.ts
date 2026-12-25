@@ -25,8 +25,7 @@ import type { QuantityChange } from '../../shared/ui/quantity-stepper';
   template: `
     <article
       class="flex min-h-[68px] items-stretch gap-3 rounded-md border border-border
-             bg-surface-raised p-3 shadow-e1"
-      [class.opacity-60]="isGone()">
+             bg-surface-raised p-3 shadow-e1">
 
       <ui-level-band
         [level]="level()"
@@ -56,9 +55,15 @@ import type { QuantityChange } from '../../shared/ui/quantity-stepper';
               <ui-badge tone="neutral">{{ category }}</ui-badge>
             }
 
-            <!-- El aviso NUNCA se codifica sólo por color: el icono del badge y este texto
+            <!-- Lo agotado se dice con palabras y no atenuando la fila: con opacidad, el
+                 texto secundario se quedaba en 2,2:1. Y manda sobre el vencimiento: sin
+                 unidades, la fecha no informa de nada.
+
+                 El aviso NUNCA se codifica sólo por color: el icono del badge y este texto
                  son lo que separa "vence pronto" de "vencido" en escala de grises. -->
-            @if (warning(); as warning) {
+            @if (isGone()) {
+              <ui-badge tone="danger">Se acabó</ui-badge>
+            } @else if (warning(); as warning) {
               <ui-badge [tone]="warning.tone" [title]="fullDate()">{{ warning.text }}</ui-badge>
             } @else if (item().expiresAt; as expiresAt) {
               <span class="truncate text-[13px] text-text-muted">Vence {{ fullDate() }}</span>
