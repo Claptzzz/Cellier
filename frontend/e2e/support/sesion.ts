@@ -4,11 +4,20 @@ import type { Page, Route } from '@playwright/test';
 /** Carga la página entera, así que la pestaña renueva: el access token vive en memoria. */
 export async function abrirDespensa(page: Page): Promise<void> {
   await page.goto('/pantry');
-  await expect(page.getByText('Huevos').first()).toBeVisible();
+  await expect(filaDeHuevos(page)).toBeVisible();
 }
 
+/** La fila sembrada, por su botón: el texto suelto podría estar también en otra parte. */
+export function filaDeHuevos(page: Page) {
+  return page.getByRole('button', { name: 'Ver Huevos', exact: true });
+}
+
+/**
+ * Un enlace de la navegación. Solo el visible, porque el chasis monta la de escritorio y la de
+ * móvil a la vez; sin `.first()`, para que dos visibles sean un fallo y no una elección al azar.
+ */
 export function enlace(page: Page, nombre: string) {
-  return page.getByRole('link', { name: nombre, exact: true }).filter({ visible: true }).first();
+  return page.getByRole('link', { name: nombre, exact: true }).filter({ visible: true });
 }
 
 /**

@@ -18,13 +18,11 @@ sus mediciones y sus deudas, está en [frontend-verificacion.md](../frontend-ver
 
 Los end-to-end con Playwright viven aparte, en `frontend/e2e/` (`npm run e2e`).
 
-**Límite conocido: el CI no corre los end-to-end, en ningún navegador.** Solo se comprueban a
-mano, y hay que decir en qué proyecto pasaron. `mobile-safari` usa WebKit, que Playwright
-distribuye para Ubuntu y Debian: en otras distribuciones puede fallar al arrancar por librerías
-que faltan (`browserType.launch: Host system is missing dependencies`). Pasa en el equipo de
-desarrollo actual, así que ahí solo se verifica `chromium-desktop`
-(`npm run e2e -- --project=chromium-desktop`) y **nada queda probado en Safari**. Ese error es del
-equipo, no de la aplicación, pero tampoco cuenta como prueba superada.
+El CI los corre con backend y PostgreSQL reales en los dos proyectos, `chromium-desktop` y
+`mobile-safari` (WebKit), cuando cambia el frontend, el backend o los propios e2e. Si fallan, el
+informe con capturas y trazas queda como artefacto del job. En local, WebKit puede no arrancar en
+distribuciones que no sean Ubuntu o Debian (`Host system is missing dependencies`): ahí se corre
+solo `npm run e2e -- --project=chromium-desktop` y Safari lo comprueba el CI.
 
 ## Reglas del arnés
 

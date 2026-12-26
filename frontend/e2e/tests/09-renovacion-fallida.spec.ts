@@ -4,7 +4,7 @@ import { BACKEND_BASE_URL } from '../playwright.config';
 import { REFRESH_TOKEN_STORAGE_KEY, expect, test } from '../support/fixtures';
 import { SEED_USERS, seedBaseFixture, testLogin } from '../support/seed';
 import type { SeedFixture } from '../support/seed';
-import { abrirDespensa, enlace, rechazar, vigilarRenovacion } from '../support/sesion';
+import { abrirDespensa, enlace, filaDeHuevos, rechazar, vigilarRenovacion } from '../support/sesion';
 
 /**
  * Flujo 9: renovar la sesión cuando algo va mal.
@@ -27,7 +27,7 @@ test.describe('La renovación de la sesión no va bien', () => {
     await expect(page.getByText('No pudimos conectar con el servidor')).toBeVisible();
 
     await page.getByRole('button', { name: 'Reintentar' }).click();
-    await expect(page.getByText('Huevos').first()).toBeVisible();
+    await expect(filaDeHuevos(page)).toBeVisible();
   });
 
   test('un 502 a mitad de uso no echa a nadie: la siguiente petición renueva', async ({ page }) => {
@@ -42,7 +42,7 @@ test.describe('La renovación de la sesión no va bien', () => {
     await expect.poll(caida).toBe(true);
     await enlace(page, 'Plantillas').click();
 
-    await expect(page.getByText(semilla.templateName).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: semilla.templateName })).toBeVisible();
     await expect(page).toHaveURL(/\/templates$/);
   });
 

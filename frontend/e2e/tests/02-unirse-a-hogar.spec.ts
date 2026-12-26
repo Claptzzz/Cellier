@@ -32,7 +32,12 @@ test.describe('Unirse a un hogar con el código', () => {
     const admin = await loginInNewContext(browser, SEED_USERS.admin);
     try {
       await admin.page.goto(`/h/${fixture.householdId}/manage`);
-      await admin.page.getByRole('button', { name: /Aceptar/ }).first().click();
+      await admin.page
+        .getByRole('region', { name: /^Solicitudes/ })
+        .getByRole('listitem')
+        .filter({ hasText: SEED_USERS.member.email })
+        .getByRole('button', { name: 'Aceptar' })
+        .click();
       // El nombre de Bruno aparece en más de un sitio a la vez tras aprobar —la fila de
       // miembros y el aviso de confirmación—, así que esperar a que la solicitud
       // desaparezca de "Solicitudes" es la señal inequívoca de que se resolvió.

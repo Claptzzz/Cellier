@@ -217,6 +217,88 @@ jobs:
           fi
           echo "El client id esta en el bundle."
 
+  # La aplicacion entera, en un navegador: backend y PostgreSQL reales, sin nada simulado.
+  # Los arranca y los apaga Playwright (frontend/e2e/playwright.config.ts).
+  e2e:
+    name: E2E · ${{ matrix.proyecto }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # Que falle un navegador no dice nada del otro: quiero los dos resultados.
+      fail-fast: false
+      matrix:
+        # Los projects de playwright.config.ts, cada uno con el navegador que necesita.
+        include:
+          - proyecto: chromium-desktop
+            navegador: chromium
+          - proyecto: mobile-safari
+            navegador: webkit
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Hace falta la historia para comparar con la base, no solo la punta.
+          fetch-depth: 0
+
+      - name: Detectar cambios
+        id: cambios
+        uses: ./.github/actions/cambios
+        with:
+          job: e2e
+
+      - name: Preparar Java 25
+        if: steps.cambios.outputs.correr != 'false'
+        uses: actions/setup-java@v6
+        with:
+          # La misma que el job backend.
+          java-version: '25'
+          distribution: temurin
+          cache: maven
+
+      - name: Preparar Node
+        if: steps.cambios.outputs.correr != 'false'
+        uses: actions/setup-node@v7
+        with:
+          # La misma que el job frontend.
+          node-version: '26.7.0'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Aparte y no dentro de Playwright: con la cache vacia, bajar las dependencias se comeria
+      # los dos minutos que espera al backend y el fallo pareceria de la aplicacion.
+      - name: Compilar el backend
+        if: steps.cambios.outputs.correr != 'false'
+        working-directory: backend
+        run: ./mvnw -B -ntp test-compile
+
+      - name: Instalar dependencias
+        if: steps.cambios.outputs.correr != 'false'
+        working-directory: frontend
+        run: npm ci
+
+      # --with-deps: WebKit no arranca sin librerias del sistema que el runner no trae.
+      - name: Instalar el navegador
+        if: steps.cambios.outputs.correr != 'false'
+        working-directory: frontend
+        run: npx playwright install --with-deps ${{ matrix.navegador }}
+
+      - name: Tests end-to-end
+        if: steps.cambios.outputs.correr != 'false'
+        working-directory: frontend
+        run: npm run e2e -- --project=${{ matrix.proyecto }}
+
+      # Capturas, trazas y videos de lo que fallo: sin ellos solo queda el texto del error.
+      - name: Guardar el informe
+        if: failure() && steps.cambios.outputs.correr != 'false'
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-${{ matrix.proyecto }}
+          path: |
+            frontend/e2e/playwright-report/
+            frontend/e2e/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
   mobile:
     name: Mobile · tipos, lint y tests
     runs-on: ubuntu-latest

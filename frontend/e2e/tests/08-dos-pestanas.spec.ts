@@ -98,11 +98,12 @@ test.describe('Varias pestañas de la misma sesión', () => {
 
     // Esta pantalla pide el hogar, los miembros y las solicitudes a la vez.
     await administrar.click();
+    // La fila de Miembros, no el nombre suelto: el menú de cuenta también lo lleva, oculto.
     await expect(
       page
-        .getByText(SEED_USERS.admin.email)
-        .or(page.getByText(SEED_USERS.admin.displayName))
-        .first(),
+        .getByRole('region', { name: /^Miembros/ })
+        .getByRole('listitem')
+        .filter({ hasText: SEED_USERS.admin.email, visible: true }),
     ).toBeVisible();
 
     // Sin repetidos: el contador de solicitudes del menú vuelve a pedir las suyas después.
@@ -151,7 +152,7 @@ async function caducarYNavegar(page: Page): Promise<void> {
     haRenovado() ? ruta.continue() : rechazar(ruta),
   );
   await enlace(page, 'Recetas').click();
-  await expect(page.getByText('Tortilla de huevo').first()).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Tortilla de huevo/ })).toBeVisible();
 }
 
 function contarRenovaciones(context: BrowserContext): () => number {
