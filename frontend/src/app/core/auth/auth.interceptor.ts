@@ -66,14 +66,14 @@ export function authInterceptor(
 function startRenewal(
   auth: AuthService,
   router: Router,
-  reloadApp: () => void,
+  reloadApp: (url: string) => void,
 ): Observable<AuthResponse> {
   return auth.refresh().pipe(
     catchError((error: unknown) => {
       if (error instanceof SessionReplacedError) {
         // Reintentar lo pendiente lo registraría a nombre de quien no lo hizo. Se descarta,
         // y la app arranca de nuevo porque todo lo que tiene en memoria es de la anterior.
-        reloadApp();
+        reloadApp('/');
       } else if (isSessionOver(error)) {
         auth.clearSession();
         void router.navigate(['/login'], {

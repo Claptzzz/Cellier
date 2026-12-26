@@ -48,7 +48,9 @@ que huela a decidido, búscalo antes en los documentos del índice de abajo.
     de zoom. En el móvil, todo lo visual funciona con el tamaño de fuente del sistema al
     máximo, en tema claro Y oscuro, y en escala de grises.
 11. Al terminar: qué archivos tocaste, cómo se verifica a mano, y el mensaje de commit
-    sugerido en Conventional Commits (solo el texto, no lo ejecutes).
+    sugerido en Conventional Commits (solo el texto, no lo ejecutes). En cada informe van también
+    todo lo que encontraste, aunque no se haya pedido ni arreglado, y el resultado de lo que
+    dejaste corriendo; si no ha terminado, dilo.
 12. Ejecuta tú mismo los criterios de aceptación y pega la salida real. No des por hecho
     que algo funciona porque el código se ve correcto. Incluye arrancar la aplicación contra
     la base de datos real, no solo compilar.

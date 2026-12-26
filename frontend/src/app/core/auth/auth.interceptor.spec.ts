@@ -29,7 +29,7 @@ describe('authInterceptor', () => {
   let http: HttpClient;
   let mock: HttpTestingController;
   let auth: AuthService;
-  let recargar: ReturnType<typeof vi.fn<() => void>>;
+  let recargar: ReturnType<typeof vi.fn<(url: string) => void>>;
 
   beforeEach(() => {
     installLocalStorage();
@@ -37,7 +37,7 @@ describe('authInterceptor', () => {
     localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, 'refresh-inicial');
     resetAuthInterceptorState();
 
-    recargar = vi.fn<() => void>();
+    recargar = vi.fn<(url: string) => void>();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
@@ -280,7 +280,7 @@ describe('authInterceptor', () => {
       expect(auth.user()?.id).toBe(ana.id);
       // Pero su token rotado se guarda: el anterior ya no sirve, y es su sesión.
       expect(localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY)).toBe('refresh-de-bruno');
-      expect(recargar).toHaveBeenCalledTimes(1);
+      expect(recargar.mock.calls).toEqual([['/']]);
     });
   });
 });

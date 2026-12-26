@@ -107,6 +107,8 @@ export default defineConfig({
       timeout: 120_000,
       stdout: 'pipe',
       stderr: 'pipe',
+      // Sin él, /login enseña un error en vez del botón: en CI no hay .env de donde sacarlo.
+      env: { GOOGLE_CLIENT_ID: E2E_GOOGLE_CLIENT_ID },
     },
   ],
 });

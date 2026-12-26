@@ -58,7 +58,10 @@ test.describe('La renovación de la sesión no va bien', () => {
     const otra = await context.newPage();
     await abrirDespensa(otra);
     await otra.getByRole('button', { name: 'Cuenta de Ana Rivas' }).click();
+    // `/login` se recarga para no arrastrar nada de Ana.
+    const recargada = otra.waitForEvent('load');
     await otra.getByRole('button', { name: 'Cerrar sesión' }).click();
+    await recargada;
     await expect(otra).toHaveURL(/\/login/);
     await otra.evaluate(([clave, token]) => localStorage.setItem(clave, token), [
       REFRESH_TOKEN_STORAGE_KEY,

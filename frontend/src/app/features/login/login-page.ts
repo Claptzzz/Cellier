@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
+import { ApplicationRef, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { AuthService } from '../../core/auth/auth.service';
+import { AuthService, RELOAD_APP } from '../../core/auth/auth.service';
 import { ThemeService } from '../../core/theme/theme.service';
 import { ToastService } from '../../core/toast/toast.service';
 import { Icon } from '../../shared/ui/icon';
@@ -13,6 +13,9 @@ import { loadGoogleIdentity, type GoogleCredentialResponse } from './google-iden
  * como poco, por mucho que se le pida menos. El resto es margen para otra tipografía.
  */
 const ANCHO_BOTON_COMPLETO = 200;
+
+/** Cuánto se espera a lo que quedaba por enviar antes de recargar. */
+export const ESPERA_ANTES_DE_RECARGAR_MS = 3_000;
 
 @Component({
   selector: 'app-login-page',
@@ -82,6 +85,8 @@ export class LoginPage implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly theme = inject(ThemeService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly appRef = inject(ApplicationRef);
+  private readonly reloadApp = inject(RELOAD_APP);
 
   private readonly googleButton = viewChild.required<ElementRef<HTMLElement>>('googleButton');
 
@@ -89,6 +94,12 @@ export class LoginPage implements OnInit {
   protected readonly errorMessage = signal('');
 
   async ngOnInit(): Promise<void> {
+    if (this.auth.pageHadSession) {
+      await this.empezarDeCero();
+      return;
+    }
+    this.despedir();
+
     if (!environment.googleClientId) {
       this.status.set('error');
       this.errorMessage.set(
@@ -150,6 +161,27 @@ export class LoginPage implements OnInit {
         'No se pudo cargar el inicio de sesión de Google. Revisa tu conexión e inténtalo de nuevo.',
       );
     }
+  }
+
+  /**
+   * Toda sesión nueva pasa por aquí, y también toda sesión que se acaba: al cerrarla, al caducar
+   * o al eliminar la cuenta. Recargar en este punto es lo único que hace falta para que nada de
+   * una persona le llegue a la siguiente.
+   */
+  private async empezarDeCero(): Promise<void> {
+    // `whenStable` espera a las peticiones en curso, como el último cambio de la despensa.
+    await Promise.race([
+      this.appRef.whenStable(),
+      new Promise((seguir) => setTimeout(seguir, ESPERA_ANTES_DE_RECARGAR_MS)),
+    ]);
+    this.reloadApp(this.router.url);
+  }
+
+  private despedir(): void {
+    if (this.route.snapshot.queryParamMap.get('cuenta') !== 'eliminada') return;
+    this.toast.success('Cuenta eliminada', 'Esperamos verte de nuevo.');
+    // Para que recargar no lo repita.
+    void this.router.navigate([], { queryParams: {}, replaceUrl: true });
   }
 
   private onCredential(response: GoogleCredentialResponse): void {

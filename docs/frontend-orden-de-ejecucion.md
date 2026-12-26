@@ -136,6 +136,23 @@ a volver a entrar con Google cuando la sesión nunca dejó de ser válida.
 pendiente se descarta, porque reintentarla la registraría a nombre de quien no la hizo, y la
 app se recarga entera: los servicios con estado guardan datos de la persona anterior.
 
+### Cuando cambia la persona, la página empieza de cero
+
+Los servicios `providedIn: 'root'` duran lo que la página, no lo que la sesión: solicitudes,
+búsquedas, avisos y escrituras a medio enviar le llegaban a quien entraba después en la misma
+pestaña. **Ningún servicio se limpia a sí mismo, y uno nuevo no tiene que hacer nada:** `/login` es
+la única puerta a una sesión nueva, y si en esa página ya hubo una (`AuthService.pageHadSession`),
+recarga antes de dejar entrar. Da igual si la anterior se cerró, caducó o eliminó su cuenta.
+
+- **Lo que se guarde en `localStorage` sí sobrevive.** Si es de la persona, su clave lleva el id del
+  usuario, como `cellier.lastHouseholdId.<id>`. El tema no: es del dispositivo.
+- **`logout()` deja el access token en memoria hasta la recarga.** Lo necesita el último cambio de la
+  despensa, que se envía al salir de ella. `/login` espera a lo que esté en curso, 3 segundos como mucho.
+- **Un aviso puesto justo antes de ir a `/login` se pierde con la recarga.** Que lo diga `/login`,
+  como hace con `?cuenta=eliminada`.
+
+Lo comprueba `e2e/tests/11-cambio-de-persona.spec.ts`.
+
 ## 4. `position: fixed` dentro del top layer vuelve a mirar a sus ancestros
 
 No es orden de ejecución, pero es de la misma familia: **un componente que funciona en

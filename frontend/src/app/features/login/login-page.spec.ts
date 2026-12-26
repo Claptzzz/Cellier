@@ -1,9 +1,12 @@
+import { PendingTasks } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 
 import { environment } from '../../../environments/environment';
-import { AuthService } from '../../core/auth/auth.service';
-import { LoginPage } from './login-page';
+import { AuthService, RELOAD_APP } from '../../core/auth/auth.service';
+import { ToastService } from '../../core/toast/toast.service';
+import { ESPERA_ANTES_DE_RECARGAR_MS, LoginPage } from './login-page';
 
 describe('LoginPage: botón de Google', () => {
   const clientId = environment.googleClientId;
@@ -77,5 +80,73 @@ describe('LoginPage: botón de Google', () => {
     ancho = 285;
     alCambiarDeAncho();
     expect(pintados.map((o) => o['type'])).toEqual(['standard', 'icon', 'standard']);
+  });
+});
+
+describe('LoginPage: cambia la persona', () => {
+  const clientId = environment.googleClientId;
+  let recargas: string[];
+  let pintados: number;
+
+  function preparar(pageHadSession: boolean): void {
+    recargas = [];
+    pintados = 0;
+    (environment as { googleClientId: string }).googleClientId = 'prueba';
+    window.google = {
+      accounts: { id: { initialize: () => undefined, renderButton: () => pintados++ } },
+    };
+    vi.stubGlobal('ResizeObserver', class {
+      observe(): void { /* no cambia de ancho */ }
+      disconnect(): void { /* nada que soltar */ }
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'login', component: LoginPage }]),
+        { provide: AuthService, useValue: { pageHadSession } },
+        { provide: RELOAD_APP, useValue: (url: string) => recargas.push(url) },
+      ],
+    });
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    delete window.google;
+    (environment as { googleClientId: string }).googleClientId = clientId;
+  });
+
+  it('si la página ya tuvo una sesión, recarga sin dejar entrar y conserva el destino', async () => {
+    preparar(true);
+    await RouterTestingHarness.create('/login?redirect=%2Fsettings');
+    await vi.waitFor(() => expect(recargas).toEqual(['/login?redirect=%2Fsettings']));
+    expect(pintados).toBe(0);
+  });
+
+  it('una página nueva no se recarga', async () => {
+    preparar(false);
+    await RouterTestingHarness.create('/login');
+    await vi.waitFor(() => expect(pintados).toBe(1));
+    expect(recargas).toEqual([]);
+  });
+
+  it('antes de recargar espera a lo que se está enviando, pero no para siempre', async () => {
+    preparar(true);
+    const terminar = TestBed.inject(PendingTasks).add();
+    vi.useFakeTimers();
+    const fixture = TestBed.createComponent(LoginPage);
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(ESPERA_ANTES_DE_RECARGAR_MS - 1);
+    expect(recargas).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(recargas).toHaveLength(1);
+    terminar();
+  });
+
+  it('dice que la cuenta se eliminó, una sola vez', async () => {
+    preparar(false);
+    await RouterTestingHarness.create('/login?cuenta=eliminada');
+    const avisos = () => TestBed.inject(ToastService).toasts().map(({ title }) => title);
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/login'));
+    expect(avisos()).toEqual(['Cuenta eliminada']);
   });
 });

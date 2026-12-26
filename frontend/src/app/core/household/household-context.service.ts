@@ -9,8 +9,11 @@ import type { HouseholdRole, HouseholdSummary } from './household.models';
 /**
  * El id del hogar del que se venía la última vez. Es sólo una sugerencia de arranque
  * para no obligar a elegir al entrar en la raíz; nunca decide nada por sí misma.
+ *
+ * <p>Uno por persona: sobrevive a cerrar la sesión, y en un equipo compartido la siguiente
+ * empezaría por el hogar que usó la anterior.
  */
-export const LAST_HOUSEHOLD_STORAGE_KEY = 'cellier.lastHouseholdId';
+export const lastHouseholdStorageKey = (userId: string) => `cellier.lastHouseholdId.${userId}`;
 
 /**
  * El hogar activo, **derivado del parámetro `:householdId` de la ruta**.
@@ -33,10 +36,10 @@ export class HouseholdContextService {
 
   /**
    * El último hogar usado, como señal y no como lectura suelta de localStorage, para que
-   * todo lo que dependa de él se recalcule solo. El almacenamiento es la copia duradera;
-   * la señal es la que consultan las vistas.
+   * todo lo que dependa de él se recalcule solo. El almacenamiento es la copia duradera, y
+   * sólo se consulta mientras en esta página no se haya abierto ninguno.
    */
-  private readonly lastHouseholdId = signal<string | null>(this.readLastHouseholdId());
+  private readonly lastHouseholdId = signal<string | null>(null);
 
   /** Los hogares del usuario, tal como llegan en el perfil. */
   readonly households = computed<readonly HouseholdSummary[]>(
@@ -73,9 +76,10 @@ export class HouseholdContextService {
     // ruta permitiría persistir uno ajeno con sólo escribirlo en la barra de direcciones.
     effect(() => {
       const active = this.household();
-      if (active) {
+      const user = this.auth.user();
+      if (active && user) {
         this.lastHouseholdId.set(active.id);
-        this.writeLastHouseholdId(active.id);
+        this.writeLastHouseholdId(user.id, active.id);
       }
     });
   }
@@ -101,11 +105,12 @@ export class HouseholdContextService {
    * el hogar se borró, el valor persistido no sobrevive a esta comprobación.
    */
   readonly startupHousehold = computed<HouseholdSummary | null>(() => {
+    const user = this.auth.user();
     const mine = this.households();
-    if (mine.length === 0) {
+    if (!user || mine.length === 0) {
       return null;
     }
-    const remembered = this.lastHouseholdId();
+    const remembered = this.lastHouseholdId() ?? this.readLastHouseholdId(user.id);
     return mine.find((candidate) => candidate.id === remembered) ?? mine[0];
   });
 
@@ -160,18 +165,18 @@ export class HouseholdContextService {
     return found;
   }
 
-  private readLastHouseholdId(): string | null {
+  private readLastHouseholdId(userId: string): string | null {
     try {
-      return localStorage.getItem(LAST_HOUSEHOLD_STORAGE_KEY);
+      return localStorage.getItem(lastHouseholdStorageKey(userId));
     } catch {
       // Almacenamiento bloqueado: se arranca por el primer hogar y ya está.
       return null;
     }
   }
 
-  private writeLastHouseholdId(householdId: string): void {
+  private writeLastHouseholdId(userId: string, householdId: string): void {
     try {
-      localStorage.setItem(LAST_HOUSEHOLD_STORAGE_KEY, householdId);
+      localStorage.setItem(lastHouseholdStorageKey(userId), householdId);
     } catch {
       // Sin persistencia la app funciona igual; sólo se pierde la sugerencia de arranque.
     }

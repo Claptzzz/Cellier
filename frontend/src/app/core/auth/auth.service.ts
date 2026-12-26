@@ -31,17 +31,18 @@ export class SessionReplacedError extends Error {
 }
 
 /**
- * Vuelve a arrancar la aplicación desde la raíz, con una recarga de verdad y no navegando.
+ * Vuelve a arrancar la aplicación en la URL dada, con una recarga de verdad y no navegando.
  *
  * <p>Hace falta cuando cambia la persona: la despensa, las plantillas, las recetas y las
  * escrituras a medio enviar viven en servicios que duran lo que la página, y todo eso es de
- * la anterior.
+ * la anterior. Recargar los olvida todos, también los que se escriban mañana: por eso ningún
+ * servicio tiene que saber limpiarse.
  */
-export const RELOAD_APP = new InjectionToken<() => void>('RELOAD_APP', {
+export const RELOAD_APP = new InjectionToken<(url: string) => void>('RELOAD_APP', {
   providedIn: 'root',
   factory: () => {
     const document = inject(DOCUMENT);
-    return () => document.location.assign('/');
+    return (url) => document.location.assign(url);
   },
 });
 
@@ -89,6 +90,16 @@ export class AuthService {
    * reintentar.
    */
   private readonly profileUnreachable = signal(false);
+
+  private profileSeen = false;
+
+  /**
+   * En esta página ya hubo una sesión, así que su memoria guarda datos de esa persona. Lo mira
+   * `/login`, que es por donde entra la siguiente, y recarga antes de dejarla pasar.
+   */
+  get pageHadSession(): boolean {
+    return this.profileSeen;
+  }
 
   readonly user = this.userSignal.asReadonly();
 
@@ -238,16 +249,26 @@ export class AuthService {
       .pipe(tap(() => this.clearSession()));
   }
 
-  /** Revoca en el servidor y limpia el cliente pase lo que pase. */
+  /**
+   * Revoca en el servidor y olvida la sesión pase lo que pase. Quien llama navega a `/login`.
+   *
+   * <p>El access token sigue en memoria hasta que `/login` recarga: lo necesita el último cambio
+   * de la despensa, que se envía al salir de ella.
+   */
   logout(): void {
     const refreshToken = this.currentRefreshToken();
     if (refreshToken) {
-      this.http.post<void>('/api/v1/auth/logout', { refreshToken }).subscribe({
-        next: () => {},
-        error: () => {},
-      });
+      this.revoke(refreshToken);
     }
-    this.clearSession();
+    this.setRefreshToken(null);
+  }
+
+  private revoke(refreshToken: string): void {
+    // keepalive: tiene que llegar aunque se recargue o se cierre la pestaña.
+    this.http.post<void>('/api/v1/auth/logout', { refreshToken }, { keepalive: true }).subscribe({
+      next: () => {},
+      error: () => {},
+    });
   }
 
   /**
@@ -256,6 +277,11 @@ export class AuthService {
    * la memoria de esta pestaña, que sigue enseñando los datos de quien estaba antes.
    */
   private applyRenewal(response: AuthResponse): void {
+    if (!this.isAuthenticated()) {
+      // Se cerró la sesión durante el canje: guardar el token nuevo la volvería a abrir.
+      this.revoke(response.refreshToken);
+      throw new NoSessionError();
+    }
     const current = this.userSignal();
     if (current && current.id !== response.user.id) {
       this.setRefreshToken(response.refreshToken);
@@ -281,6 +307,7 @@ export class AuthService {
    * dispositivo aún no conoce.
    */
   private applyProfile(user: UserProfile): void {
+    this.profileSeen = true;
     this.userSignal.set(user);
     this.theme.seedFromAccount(user.themePreference);
   }

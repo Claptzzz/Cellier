@@ -5,7 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { installLocalStorage } from '../../../testing/local-storage';
 import { AuthService } from '../auth/auth.service';
 import type { UserProfile } from '../auth/auth.models';
-import { HouseholdContextService, LAST_HOUSEHOLD_STORAGE_KEY } from './household-context.service';
+import { HouseholdContextService, lastHouseholdStorageKey } from './household-context.service';
 import type { HouseholdSummary } from './household.models';
 
 @Component({ template: '' })
@@ -102,36 +102,43 @@ describe('HouseholdContextService', () => {
     await router.navigateByUrl('/h/depa/pantry');
     TestBed.tick();
 
-    expect(localStorage.getItem(LAST_HOUSEHOLD_STORAGE_KEY)).toBe('depa');
+    expect(localStorage.getItem(lastHouseholdStorageKey('u1'))).toBe('depa');
   });
 
   it('no recuerda un hogar ajeno aunque se escriba en la barra de direcciones', async () => {
     const { router } = setUp([CASA]);
-    localStorage.setItem(LAST_HOUSEHOLD_STORAGE_KEY, 'casa');
+    localStorage.setItem(lastHouseholdStorageKey('u1'), 'casa');
 
     await router.navigateByUrl('/h/de-otra-persona/pantry');
     TestBed.tick();
 
-    expect(localStorage.getItem(LAST_HOUSEHOLD_STORAGE_KEY)).toBe('casa');
+    expect(localStorage.getItem(lastHouseholdStorageKey('u1'))).toBe('casa');
   });
 
   it('el arranque usa el hogar recordado si sigue siendo del usuario', () => {
-    localStorage.setItem(LAST_HOUSEHOLD_STORAGE_KEY, 'depa');
+    localStorage.setItem(lastHouseholdStorageKey('u1'), 'depa');
     const { context } = setUp([CASA, DEPA]);
 
     expect(context.startupHouseholdId()).toBe('depa');
   });
 
+  it('no empieza por el último hogar que usó otra persona en este equipo', () => {
+    localStorage.setItem(lastHouseholdStorageKey('otra'), 'depa');
+    const { context } = setUp([CASA, DEPA]);
+
+    expect(context.startupHouseholdId()).toBe('casa');
+  });
+
   it('descarta el hogar recordado si ya no pertenece al usuario', () => {
     // Lo expulsaron, o el hogar se borró: lo guardado no puede mandar sobre lo real.
-    localStorage.setItem(LAST_HOUSEHOLD_STORAGE_KEY, 'hogar-del-que-me-echaron');
+    localStorage.setItem(lastHouseholdStorageKey('u1'), 'hogar-del-que-me-echaron');
     const { context } = setUp([CASA, DEPA]);
 
     expect(context.startupHouseholdId()).toBe('casa');
   });
 
   it('sin hogares no hay arranque posible', () => {
-    localStorage.setItem(LAST_HOUSEHOLD_STORAGE_KEY, 'casa');
+    localStorage.setItem(lastHouseholdStorageKey('u1'), 'casa');
     const { context } = setUp([]);
 
     expect(context.startupHouseholdId()).toBeNull();

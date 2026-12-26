@@ -56,7 +56,7 @@ async function visita({ path, profile, lastHousehold, misSolicitudes = [], solic
     r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
   await page.addInitScript(([last]) => {
     localStorage.setItem('cellier.refreshToken', 'shot-token');
-    if (last) localStorage.setItem('cellier.lastHouseholdId', last);
+    if (last) localStorage.setItem('cellier.lastHouseholdId.u1', last);
   }, [lastHousehold]);
 
   await page.goto(BASE + path, { waitUntil: 'networkidle' });
@@ -64,7 +64,7 @@ async function visita({ path, profile, lastHousehold, misSolicitudes = [], solic
   const url = new URL(page.url()).pathname;
   const aviso = await page.locator('[role="status"], [role="alert"]').first()
     .textContent().catch(() => null);
-  const guardado = await page.evaluate(() => localStorage.getItem('cellier.lastHouseholdId'));
+  const guardado = await page.evaluate(() => localStorage.getItem('cellier.lastHouseholdId.u1'));
   await context.close();
   return {
     url,

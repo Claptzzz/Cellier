@@ -451,8 +451,8 @@ export class SettingsPage {
     this.auth.deleteAccount().subscribe({
       next: () => {
         this.deletingAccount.set(false);
-        this.toast.success('Cuenta eliminada', 'Esperamos verte de nuevo.');
-        void this.router.navigate(['/login']);
+        // Lo dice /login: su recarga borraría un aviso puesto aquí.
+        void this.router.navigate(['/login'], { queryParams: { cuenta: 'eliminada' } });
       },
       error: (error: unknown) => {
         this.deletingAccount.set(false);
