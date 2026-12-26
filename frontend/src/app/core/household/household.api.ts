@@ -117,8 +117,11 @@ export class HouseholdApi {
     );
   }
 
+  /** Sin aviso flotante: quien las pide dice el fallo en su sitio, con «Reintentar». */
   myJoinRequests(): Observable<readonly MyJoinRequest[]> {
-    return this.http.get<readonly MyJoinRequest[]>('/api/v1/join-requests/mine');
+    return this.http.get<readonly MyJoinRequest[]>('/api/v1/join-requests/mine', {
+      context: this.handledByCaller,
+    });
   }
 
   /** Sólo la cancela quien la envió, y sólo si sigue pendiente. */

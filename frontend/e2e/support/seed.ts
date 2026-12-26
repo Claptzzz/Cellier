@@ -192,3 +192,47 @@ async function json(response: Awaited<ReturnType<APIRequestContext['post']>>): P
   }
   return response.json();
 }
+
+/** Pide entrar en un hogar y, si se indica, lo resuelve su administradora. Devuelve quién es. */
+export async function pedirIngreso(
+  fixture: SeedFixture,
+  quien: SeedUser,
+  respuesta?: 'approve',
+): Promise<{ readonly userId: string; readonly joinRequestId: string }> {
+  const persona = await conSesion(quien);
+  const ana = await conSesion(SEED_USERS.admin);
+  try {
+    const { id } = await json(
+      await persona.post('/api/v1/join-requests', { data: { joinCode: fixture.joinCode } }),
+    );
+    if (respuesta) {
+      await json(
+        await ana.post(`/api/v1/households/${fixture.householdId}/join-requests/${id}:${respuesta}`),
+      );
+    }
+    const yo = await json(await persona.get('/api/v1/me'));
+    return { userId: yo.id, joinRequestId: id };
+  } finally {
+    await persona.dispose();
+    await ana.dispose();
+  }
+}
+
+export async function expulsar(fixture: SeedFixture, userId: string): Promise<void> {
+  const ana = await conSesion(SEED_USERS.admin);
+  try {
+    const response = await ana.delete(
+      `/api/v1/households/${fixture.householdId}/members/${userId}`,
+    );
+    if (!response.ok()) {
+      throw new Error(`La expulsión falló (${response.status()}): ${await response.text()}`);
+    }
+  } finally {
+    await ana.dispose();
+  }
+}
+
+async function conSesion(user: SeedUser): Promise<APIRequestContext> {
+  const { accessToken } = await testLogin(user);
+  return apiContext({ Authorization: `Bearer ${accessToken}` });
+}

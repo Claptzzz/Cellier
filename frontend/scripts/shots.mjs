@@ -240,7 +240,12 @@ const MIS_SOLICITUDES = [
     status: 'APPROVED', requestedAt: '2026-09-02T18:40:00Z', resolvedAt: '2026-09-03T08:12:00Z' },
   { id: 's3', householdId: 'c72e1a55-1111-4a22-9b33-4c5d6e7f8090', householdName: 'Casa de la playa',
     status: 'REJECTED', requestedAt: '2026-08-28T20:41:17Z', resolvedAt: '2026-08-29T08:03:55Z' },
+  // Aceptada y despues expulsada: el hogar no esta en el perfil.
+  { id: 's4', householdId: 'd83f2b66-2222-4b33-8c44-5d6e7f809112', householdName: 'Casa Soto',
+    status: 'APPROVED', requestedAt: '2026-08-20T20:41:17Z', resolvedAt: '2026-08-21T08:03:55Z' },
 ];
+const CON_DEPA = { ...PROFILE, households: [
+  { id: 'b41d0f77-6c58-4e92-8a03-5fd91c2e7a64', name: 'Depa \u00d1u\u00f1oa', role: 'MEMBER', memberCount: 2 }] };
 
 const json = (body) => (r) =>
   r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
@@ -276,8 +281,12 @@ const ONBOARDING = [
       await page.getByText('K7M2QP9X').waitFor({ timeout: 5000 });
     },
   },
-  { slug: 'onboarding-pending', path: '/onboarding/pending', perfil: SIN_HOGARES,
+  { slug: 'onboarding-pending', path: '/onboarding/pending', perfil: CON_DEPA,
     rutas: [['**/api/v1/join-requests/mine', json(MIS_SOLICITUDES)]] },
+  { slug: 'onboarding-pending-failed', path: '/onboarding/pending', perfil: SIN_HOGARES,
+    rutas: [['**/api/v1/join-requests/mine', (r) => r.abort()]] },
+  { slug: 'onboarding-requests-failed', path: '/onboarding', perfil: SIN_HOGARES,
+    rutas: [['**/api/v1/join-requests/mine', (r) => r.abort()]] },
   { slug: 'onboarding-pending-empty', path: '/onboarding/pending', perfil: SIN_HOGARES,
     rutas: [['**/api/v1/join-requests/mine', json([])]] },
   {

@@ -2,14 +2,14 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { ActivatedRouteSnapshot, RouterStateSnapshot, UrlTree } from '@angular/router';
 import { Router, convertToParamMap } from '@angular/router';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { signal } from '@angular/core';
 
 import { ToastService } from '../toast/toast.service';
+import { HouseholdApi } from './household.api';
 import { HouseholdContextService } from './household-context.service';
 import { householdAdminGuard, householdGuard } from './household.guard';
 import type { HouseholdSummary } from './household.models';
-import { MyJoinRequestsService } from './my-join-requests.service';
 
 const CASA: HouseholdSummary = { id: 'casa', name: 'Casa Rivas', role: 'ADMIN', memberCount: 3 };
 const DEPA: HouseholdSummary = { id: 'depa', name: 'Depa Ñuñoa', role: 'MEMBER', memberCount: 2 };
@@ -20,7 +20,7 @@ const AJENO = 'hogar-de-otra-persona';
 /** Un identificador con forma válida que no corresponde a ningún hogar. */
 const INEXISTENTE = 'no-existe-en-ninguna-parte';
 
-function setUp(options: { households: readonly HouseholdSummary[]; pending?: boolean }) {
+function setUp(options: { households: readonly HouseholdSummary[]; pending?: boolean; requestsFail?: boolean }) {
   const households = signal(options.households);
 
   /**
@@ -37,9 +37,12 @@ function setUp(options: { households: readonly HouseholdSummary[]; pending?: boo
     startupHouseholdId: () => households()[0]?.id ?? null,
   };
 
-  const myRequests = {
-    ensureLoaded: () => of([]),
-    hasPending: () => options.pending ?? false,
+  // El servicio de verdad, con la API simulada: es él quien decide el destino.
+  const api = {
+    myJoinRequests: () =>
+      options.requestsFail
+        ? throwError(() => new Error('sin red'))
+        : of(options.pending ? [{ id: 's1', status: 'PENDING' }] : []),
   };
 
   TestBed.resetTestingModule();
@@ -47,7 +50,7 @@ function setUp(options: { households: readonly HouseholdSummary[]; pending?: boo
     providers: [
       provideRouter([]),
       { provide: HouseholdContextService, useValue: context },
-      { provide: MyJoinRequestsService, useValue: myRequests },
+      { provide: HouseholdApi, useValue: api },
     ],
   });
   return TestBed.inject(Router);
@@ -83,6 +86,12 @@ describe('householdGuard', () => {
     // El tercer estado: ya hizo lo único que podía hacer. Enseñarle «crea tu primer
     // hogar» le diría que su solicitud se perdió.
     const router = setUp({ households: [], pending: true });
+    const result = await settle(run('casa'));
+    expect(router.serializeUrl(result as UrlTree)).toBe('/onboarding/pending');
+  });
+
+  it('sin hogares y sin poder saber si hay solicitudes, a la sala de espera, que lo dice', async () => {
+    const router = setUp({ households: [], requestsFail: true });
     const result = await settle(run('casa'));
     expect(router.serializeUrl(result as UrlTree)).toBe('/onboarding/pending');
   });

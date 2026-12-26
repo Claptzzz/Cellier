@@ -29,7 +29,7 @@ export default defineConfig({
    * más fiable de que ningún escenario herede estado de otro (el producto que uno
    * consumió hasta 0 no puede ser el mismo que otro está a punto de dar por completo).
    * Con más de un worker, dos archivos compartiendo la misma base efímera se borrarían
-   * el trabajo mutuamente a mitad de prueba. Son 9 flujos, no 700: correrlos en serie
+   * el trabajo mutuamente a mitad de prueba. Son 10 flujos, no 700: correrlos en serie
    * sale en minutos, no en una espera real.
    */
   fullyParallel: false,

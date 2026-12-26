@@ -29,7 +29,7 @@ const SIN_HOGARES = perfil([]);
 
 const browser = await chromium.launch();
 
-async function visita({ path, profile, lastHousehold, misSolicitudes = [] }) {
+async function visita({ path, profile, lastHousehold, misSolicitudes = [], solicitudesFallan = false }) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   // Red de seguridad: cualquier peticion a /api que no este simulada se responde vacia y
@@ -45,7 +45,9 @@ async function visita({ path, profile, lastHousehold, misSolicitudes = [] }) {
   await page.route('**/api/v1/me', (r) =>
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(profile) }));
   await page.route('**/api/v1/join-requests/mine', (r) =>
-    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(misSolicitudes) }));
+    solicitudesFallan
+      ? r.fulfill({ status: 500, contentType: 'application/problem+json', body: '{}' })
+      : r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(misSolicitudes) }));
   // La bandeja del hogar activo: el chasis la pide para el distintivo de pendientes. Sin
   // simularla la peticion sale al backend real, vuelve 401, el interceptor intenta
   // refrescar con un token de mentira y acaba cerrando la sesion: todos los casos
@@ -92,6 +94,8 @@ const casos = [
      misSolicitudes: [{ id: 's1', householdId: CASA, householdName: 'Casa Rivas',
                         status: 'PENDING', requestedAt: '2026-09-04T09:15:02Z', resolvedAt: null }] },
    '/onboarding/pending'],
+  ['8b. sin hogares y sin poder cargar las solicitudes -> sala de espera, que lo dice',
+   { path: '/', profile: SIN_HOGARES, solicitudesFallan: true }, '/onboarding/pending'],
   ['9. ajustes se queda FUERA de /h/:householdId',
    { path: '/settings', profile: CON_HOGARES }, '/settings'],
   ['10. manage exige rol de administrador (Depa: MEMBER)',

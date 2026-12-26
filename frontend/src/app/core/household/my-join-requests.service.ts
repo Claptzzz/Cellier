@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, of, tap } from 'rxjs';
+import { Observable, catchError, map, of, tap, timeout } from 'rxjs';
 
+import { PROFILE_LOAD_TIMEOUT_MS } from '../auth/auth.service';
 import { HouseholdApi } from './household.api';
 import type { MyJoinRequest } from './household.models';
 
@@ -22,33 +23,52 @@ import type { MyJoinRequest } from './household.models';
 export class MyJoinRequestsService {
   private readonly api = inject(HouseholdApi);
 
-  /** `null` mientras no se haya cargado nunca. Distinto de «cargado y vacío». */
-  private readonly items = signal<readonly MyJoinRequest[] | null>(null);
+  /**
+   * `null` mientras no se haya cargado nunca y `'failed'` si se intentó y no se pudo. Ninguno
+   * de los dos es «cargado y vacío»: de ellos no se deduce que no haya solicitudes.
+   */
+  private readonly items = signal<readonly MyJoinRequest[] | 'failed' | null>(null);
 
-  readonly requests = computed<readonly MyJoinRequest[]>(() => this.items() ?? []);
+  /** Vacía también si no se sabe: antes de decir que no hay ninguna, mira {@link failed}. */
+  readonly requests = computed<readonly MyJoinRequest[]>(() => {
+    const items = this.items();
+    return items === null || items === 'failed' ? [] : items;
+  });
+
+  /** El último intento de cargarlas falló: puede haber solicitudes y no se sabe. */
+  readonly failed = computed(() => this.items() === 'failed');
 
   readonly pending = computed(() => this.requests().filter((request) => request.status === 'PENDING'));
 
-  readonly hasPending = computed(() => this.pending().length > 0);
-
-  readonly loaded = computed(() => this.items() !== null);
-
-  /** Carga si aún no se ha cargado. Un fallo de red se traga: no debe bloquear una navegación. */
-  ensureLoaded(): Observable<readonly MyJoinRequest[]> {
-    const current = this.items();
-    if (current !== null) {
-      return of(current);
-    }
-    return this.reload();
+  /**
+   * Carga si aún no se ha intentado. Nunca da error, para no bloquear una navegación, y un
+   * fallo anterior no se reintenta aquí: el arranque ya esperó, y quien reintenta es la sala
+   * de espera, que recarga siempre.
+   */
+  ensureLoaded(): Observable<unknown> {
+    return this.items() === null ? this.reload() : of(null);
   }
 
-  reload(): Observable<readonly MyJoinRequest[]> {
+  /** Emite la lista, o `null` si no se pudo traer. Que no respondan cuenta como fallo. */
+  reload(): Observable<readonly MyJoinRequest[] | null> {
     return this.api.myJoinRequests().pipe(
+      timeout({ each: PROFILE_LOAD_TIMEOUT_MS }),
       tap((requests) => this.items.set(requests)),
       catchError(() => {
-        this.items.set([]);
-        return of<readonly MyJoinRequest[]>([]);
+        this.items.set('failed');
+        return of(null);
       }),
+    );
+  }
+
+  /**
+   * Adónde va quien no tiene ningún hogar. Si no se pudieron cargar sus solicitudes va a la
+   * sala de espera, que lo dice y deja reintentar: la bienvenida le diría a quien espera
+   * respuesta que su solicitud se perdió.
+   */
+  landingUrl(): Observable<string> {
+    return this.ensureLoaded().pipe(
+      map(() => (this.failed() || this.pending().length > 0 ? '/onboarding/pending' : '/onboarding')),
     );
   }
 

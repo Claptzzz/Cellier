@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import { Router, Routes, UrlTree } from '@angular/router';
+import { Observable, map } from 'rxjs';
 
 import { authGuard, guestGuard } from './core/auth/auth.guard';
 import { AuthService } from './core/auth/auth.service';
@@ -17,7 +18,7 @@ import { environment } from '../environments/environment';
  * en marcha—. El valor guardado se valida siempre contra la lista real: si lo expulsaron
  * o el hogar se borró, no sobrevive a la comprobación.
  */
-function toActiveHousehold(section: string): () => UrlTree {
+function toActiveHousehold(section: string): () => UrlTree | Observable<UrlTree> {
   return () => {
     const router = inject(Router);
     const auth = inject(AuthService);
@@ -37,9 +38,9 @@ function toActiveHousehold(section: string): () => UrlTree {
     if (householdId) {
       return router.createUrlTree(['/h', householdId, section]);
     }
-    // `hasPending` sólo es fiable si algo lo cargó antes; si no, la bienvenida enlaza a
-    // la sala de espera de todos modos, así que no se bloquea la navegación por esperar.
-    return router.createUrlTree([myRequests.hasPending() ? '/onboarding/pending' : '/onboarding']);
+    // Se espera a las solicitudes: al iniciar sesión nadie las ha pedido todavía, y decidir
+    // sin ellas manda a la bienvenida a quien está esperando respuesta.
+    return myRequests.landingUrl().pipe(map((url) => router.createUrlTree([url])));
   };
 }
 

@@ -81,16 +81,18 @@ const AMBIGUOUS = /[0O1IL]/;
           </p>
         </header>
 
-        @if (requestCount() > 0) {
+        @if (requestsFailed() || requestCount() > 0) {
           <a
             routerLink="/onboarding/pending"
             class="mx-auto mb-6 flex min-h-[var(--touch-min)] items-center gap-2 rounded-md
                    border border-border bg-surface-raised px-3 py-2 text-[14px] text-text
                    transition-colors hover:border-border-strong
                    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-            <span class="text-text-muted"><ui-icon name="hourglass-medium" [size]="16" /></span>
+            <span class="text-text-muted"><ui-icon [name]="requestsFailed() ? 'warning-circle' : 'hourglass-medium'" [size]="16" /></span>
             <span>
-              @if (pendingCount() > 0) {
+              @if (requestsFailed()) {
+                No pudimos cargar tus solicitudes. Volver a intentarlo
+              } @else if (pendingCount() > 0) {
                 {{ pendingCount() === 1
                   ? 'Tienes una solicitud esperando respuesta'
                   : 'Tienes ' + pendingCount() + ' solicitudes esperando respuesta' }}
@@ -220,6 +222,9 @@ export class OnboardingPage {
    * ningún camino que llevara a ella.
    */
   protected readonly requestCount = computed(() => this.myRequests.requests().length);
+
+  /** No se sabe si hay solicitudes. Callarlo sería decir que no hay ninguna. */
+  protected readonly requestsFailed = this.myRequests.failed;
 
   protected readonly codeIsValid = computed(() => JOIN_CODE_PATTERN.test(this.code()));
 
