@@ -1,21 +1,40 @@
-import { useEffect, useState } from 'react';
-import { AppState, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AppState,
+  KeyboardAvoidingView,
+  RefreshControl,
+  SectionList,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { abrirWeb } from '@/api/web';
+import { anunciar } from '@/components/ui/announce';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { useHogarAbierto } from '@/household/current';
 import { useYo } from '@/household/queries';
-import { useDespensa } from '@/pantry/queries';
+import {
+  categoriasDe,
+  filtrar,
+  type Filtros,
+  type Orden,
+  ordenar,
+  prepararBusqueda,
+} from '@/pantry/filter';
+import { type Articulo, useDespensa } from '@/pantry/queries';
 import { intentarDespertar } from '@/server/wake';
 import { useTheme } from '@/theme/theme';
 import { espacio, radio } from '@/theme/tokens';
 
 import { HouseholdSwitcher } from './household-switcher';
 import { LoadError } from './load-error';
+import { PantryFilters } from './pantry-filters';
 import { PantryRow } from './pantry-row';
 import { AvisoServidor } from './server-status';
 
@@ -55,6 +74,18 @@ function Cargando() {
   );
 }
 
+/**
+ * Pantallas de filas montadas, contando la visible. Con las 21 de serie, cada tecla del buscador
+ * rehacía decenas de filas y la pantalla se trababa.
+ */
+const VENTANA = 5;
+
+const SIN_FILTROS: Filtros = { texto: '', categoria: null };
+const productos = (cuantos: number) => (cuantos === 1 ? '1 producto' : `${cuantos} productos`);
+
+/** Con la letra más grande, dejar fijo el buscador se comería la pantalla: se va con la lista. */
+const LETRA_CON_BUSCADOR_FIJO = 1.3;
+
 export function Pantry() {
   const householdId = useHogarAbierto();
   const { top } = useSafeAreaInsets();
@@ -63,6 +94,15 @@ export function Pantry() {
   const { data, isError, refetch } = useDespensa(householdId);
   const hoy = useHoy();
   const [tirando, setTirando] = useState(false);
+  const [filtros, setFiltros] = useState(SIN_FILTROS);
+  const [orden, setOrden] = useState<Orden>('nombre');
+  const { fontScale } = useWindowDimensions();
+  const lista = useRef<SectionList<Articulo, { titulo: string | null }>>(null);
+  const callar = useRef(() => {});
+
+  const buscables = useMemo(() => prepararBusqueda(ordenar(data ?? [], orden)), [data, orden]);
+  const categorias = useMemo(() => categoriasDe(data ?? []), [data]);
+  const visibles = useMemo(() => filtrar(buscables, filtros), [buscables, filtros]);
   const hogar = yo?.households.find(({ id }) => id === householdId);
   // Lo garantiza HouseholdGate; solo falta un instante, mientras te saca de aquí.
   if (!hogar) return null;
@@ -74,13 +114,57 @@ export function Pantry() {
     await refetch();
     setTirando(false);
   };
-  const hay = data?.filter(({ quantity }) => quantity > 0) ?? [];
-  const agotados = data?.filter(({ quantity }) => quantity <= 0) ?? [];
+  const total = buscables.length;
+  const filtrando = filtros.texto.trim() !== '' || filtros.categoria !== null;
+  const hay = visibles.filter(({ quantity }) => quantity > 0);
+  const agotados = visibles.filter(({ quantity }) => quantity <= 0);
+
+  const cambiarFiltros = (nuevos: Filtros) => {
+    setFiltros(nuevos);
+    lista.current?.getScrollResponder()?.scrollTo({ y: 0, animated: false });
+    // Al cambiar el filtro y no la cifra: «sigue habiendo 3» también es una respuesta. Una recarga
+    // no lo dice, y mientras se escribe solo cuenta la última tecla.
+    callar.current();
+    callar.current = anunciar(cuantosQuedan(filtrar(buscables, nuevos).length, total));
+  };
+  const quitarFiltros = () => cambiarFiltros(SIN_FILTROS);
+
+  const fijo = fontScale <= LETRA_CON_BUSCADOR_FIJO;
+  const arriba = (
+    <View style={styles.arriba}>
+      <View style={styles.titulo}>
+        <Text variant="titulo" accessibilityRole="header">
+          Despensa
+        </Text>
+        <HouseholdSwitcher hogar={hogar} />
+      </View>
+      {total > 0 && (
+        <Input
+          label="Buscar en la despensa"
+          placeholder="Leche"
+          value={filtros.texto}
+          onChangeText={(texto) => cambiarFiltros({ ...filtros, texto })}
+          clear={{
+            label: 'Borrar la búsqueda',
+            onPress: () => cambiarFiltros({ ...filtros, texto: '' }),
+          }}
+          inputMode="search"
+          returnKeyType="search"
+          autoCorrect={false}
+        />
+      )}
+    </View>
+  );
 
   return (
     // El margen va fuera de la lista: así las filas no pasan por debajo de la hora.
-    <View style={[styles.pantalla, { paddingTop: top }]}>
+    <KeyboardAvoidingView behavior="padding" style={[styles.pantalla, { paddingTop: top }]}>
+      {fijo && <View style={styles.fijo}>{arriba}</View>}
       <SectionList
+        ref={lista}
+        windowSize={VENTANA}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         sections={[
           { titulo: null, data: hay },
           { titulo: 'Se acabó', data: agotados },
@@ -94,7 +178,7 @@ export function Pantry() {
                 {section.titulo}
               </Text>
               <Text variant="nota" tone="textMuted">
-                {agotados.length === 1 ? '1 producto' : `${agotados.length} productos`}
+                {productos(agotados.length)}
               </Text>
             </View>
           ) : null
@@ -103,12 +187,7 @@ export function Pantry() {
         ItemSeparatorComponent={Separador}
         ListHeaderComponent={
           <View style={styles.cabecera}>
-            <View style={styles.titulo}>
-              <Text variant="titulo" accessibilityRole="header">
-                Despensa
-              </Text>
-              <HouseholdSwitcher hogar={hogar} />
-            </View>
+            {!fijo && arriba}
             <AvisoServidor />
             {isError && (
               <LoadError
@@ -120,10 +199,32 @@ export function Pantry() {
                 onRetry={() => void refetch()}
               />
             )}
+            {total > 0 && (
+              <PantryFilters
+                orden={orden}
+                onOrden={setOrden}
+                categorias={categorias}
+                categoria={filtros.categoria}
+                onCategoria={(categoria) => cambiarFiltros({ ...filtros, categoria })}
+              />
+            )}
+            {filtrando && visibles.length > 0 && (
+              <Text variant="nota" tone="textMuted">
+                {cuantosQuedan(visibles.length, total)}
+              </Text>
+            )}
           </View>
         }
         ListEmptyComponent={
-          data ? (
+          total > 0 ? (
+            <EmptyState
+              icon="magnifying-glass"
+              title="Nada encaja con esa búsqueda"
+              description="Puede que esté guardado con otro nombre o en otra categoría."
+            >
+              <Button variant="secondary" label="Quitar filtros" onPress={quitarFiltros} />
+            </EmptyState>
+          ) : data ? (
             <EmptyState
               icon="package"
               title="Tu despensa está vacía"
@@ -149,17 +250,26 @@ export function Pantry() {
             progressBackgroundColor={colores.surfaceRaised}
           />
         }
-        contentContainerStyle={styles.lista}
+        contentContainerStyle={[styles.lista, fijo && styles.listaBajoLoFijo]}
       />
-    </View>
+    </KeyboardAvoidingView>
   );
+}
+
+/** Se ve y se dice igual. */
+function cuantosQuedan(quedan: number, total: number): string {
+  if (quedan === 0) return 'Ningún producto encaja';
+  return quedan === total ? productos(total) : `${quedan} de ${productos(total)}`;
 }
 
 const Separador = () => <View style={styles.separador} />;
 
 const styles = StyleSheet.create({
   pantalla: { flex: 1 },
+  arriba: { gap: espacio[4] },
+  fijo: { padding: espacio[4], paddingBottom: 0 },
   lista: { padding: espacio[4] },
+  listaBajoLoFijo: { paddingTop: espacio[3] },
   cabecera: { gap: espacio[4], paddingBottom: espacio[4] },
   titulo: {
     flexDirection: 'row',

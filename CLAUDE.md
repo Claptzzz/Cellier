@@ -103,8 +103,10 @@ que huela a decidido, búscalo antes en los documentos del índice de abajo.
 27. Antes de capturar pantalla o grabar en el teléfono, comprueba que "No molestar" esté activo
     (`adb shell settings get global zen_mode`; `0` es apagado). Si no lo está, pídeselo al
     usuario y espera; no lo actives tú. Si igual se cuela una notificación, borra la captura y
-    no transcribas su texto. Si aparece un diálogo de permisos del sistema, de cualquier app, no
-    lo toques: detente y pide al usuario que lo responda.
+    no transcribas su texto. Si aparece un diálogo de permisos del sistema, de cualquier app, no lo
+    toques: detente y pide al usuario que lo responda. Todo script que toque o deslice en el
+    teléfono comprueba antes de CADA gesto que Cellier (o la app de prueba) está en primer plano, y
+    se detiene si no. No basta con comprobarlo al principio.
 
 Las lecciones de la fase web siguen aplicando: "vacío" contra "todavía no lo sé"; un test
 que pasa a la primera se falsifica; una herramienta que solo dice que sí no se distingue de

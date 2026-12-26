@@ -11,6 +11,8 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type ButtonProps = {
   /** Verbo y resultado: "Guardar cambios", no "Enviar". */
   label: string;
+  /** Lo que dice TalkBack, si lo visible no basta. Tiene que contener `label`. */
+  spoken?: string;
   onPress: () => void;
   variant?: ButtonVariant;
   icon?: IconName;
@@ -24,6 +26,7 @@ type ButtonProps = {
 
 export function Button({
   label,
+  spoken = label,
   onPress,
   variant = 'primary',
   icon,
@@ -47,7 +50,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole={link ? 'link' : 'button'}
-      accessibilityLabel={label}
+      accessibilityLabel={spoken}
       accessibilityState={{ disabled: inerte, busy: loading }}
       disabled={inerte}
       onPress={onPress}

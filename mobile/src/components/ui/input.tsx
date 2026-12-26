@@ -6,6 +6,7 @@ import { espacio, familia, radio, TACTO, tamano } from '@/theme/tokens';
 
 import { useAnunciar } from './announce';
 import { Icon } from './icon';
+import { IconButton } from './icon-button';
 import { Text } from './text';
 
 type InputProps = Omit<
@@ -19,6 +20,8 @@ type InputProps = Omit<
   disabled?: boolean;
   /** Para valores que se copian signo a signo, como un código de ingreso. */
   mono?: boolean;
+  /** Pone un botón para vaciarlo cuando tiene algo. Su nombre: «Borrar la búsqueda». */
+  clear?: { label: string; onPress: () => void };
 };
 
 export function Input({
@@ -28,6 +31,7 @@ export function Input({
   required = true,
   disabled = false,
   mono = false,
+  clear,
   onFocus,
   onBlur,
   ...campo
@@ -84,6 +88,7 @@ export function Input({
           }}
           style={[styles.campo, mono && styles.mono, { color: colores.text }]}
         />
+        {clear && !!campo.value && <IconButton name="x" {...clear} />}
       </View>
       {error ? (
         <View style={styles.error}>
@@ -106,8 +111,9 @@ export function Input({
 
 const styles = StyleSheet.create({
   grupo: { gap: espacio[1] },
-  marco: { borderWidth: 1, borderRadius: radio.sm, outlineStyle: 'solid' },
+  marco: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: radio.sm, outlineStyle: 'solid' },
   campo: {
+    flex: 1,
     minHeight: TACTO,
     paddingHorizontal: espacio[3],
     paddingVertical: espacio[2],

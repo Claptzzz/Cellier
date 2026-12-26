@@ -74,8 +74,15 @@ CELLIER_KEYSTORE_PASSWORD=<la que elegiste>
 ### La URL de la API
 
 `EXPO_PUBLIC_API_URL`, que se inlina al compilar: `.env.development` apunta al backend local y
-`.env.production`, a Azure. Para usar otra en tu máquina, crea `.env.local`, que no se versiona.
+`.env.production`, a Azure. Para usar otra en desarrollo, crea `.env.local`, que no se versiona.
 Fuera de desarrollo la app exige `https`.
+
+**Un APK de release lleva los valores de `.env.production` o no existe**
+(`plugins/with-release-env.js`). Gradle no sabía que las `EXPO_PUBLIC_*` entran en el paquete: si solo
+cambiaban ellas, reutilizaba el anterior y la build salía en verde con la URL vieja. Ahora lo
+regenera. Además, cada build de release lee el APK, y si no coincide, falla y lo borra. Eso también
+detiene un `.env.local` olvidado, que Expo prefiere a `.env.production`. Solo cubre el APK: si algún
+día se genera un AAB para Play, hay que añadirlo.
 
 En los mismos archivos está `EXPO_PUBLIC_GOOGLE_CLIENT_ID`: el cliente OAuth **web**, no el de
 Android, porque es el `aud` que comprueba el backend. No es un secreto.
@@ -296,6 +303,15 @@ parece pasar sin probarlo. Hay que tocar con el dedo o crear una pantalla tácti
   avisos, de [design-system.md](../docs/design-system.md). Para TalkBack la fila es una sola frase.
 - **La lista se pide entera** y se vuelve a pedir al volver a la app o al tirar hacia abajo. No se
   sondea ni se guarda en disco: sin red al abrir, es un error y nunca «vacía».
+- **Buscar, ordenar y filtrar se hacen en el teléfono**, sobre esa lista (`src/pantry/filter.ts`). La
+  búsqueda ignora mayúsculas y tildes, y mira el nombre y la categoría.
+- **«pina» encuentra «Piña», y al revés.** El hogar es compartido y cada persona escribe como quiere:
+  una fila de más no molesta, y no encontrar algo hace comprarlo dos veces. Al ordenar, la ñ sí va
+  después de la n.
+- **La lista es un `SectionList` y basta.** Medido en un Xiaomi con Android 14, versión de producción y
+  240 artículos: sin huecos en blanco al desplazar, y entre 4 y 7 % de cuadros tardíos (15 % con gestos
+  muy bruscos). Lo que se trababa era escribir: con la ventana de serie, el peor cuadro tardaba 200 ms.
+  Con `windowSize` en 5 y `PantryRow` con `memo`, entre 65 y 97 ms.
 
 ## Los hogares
 

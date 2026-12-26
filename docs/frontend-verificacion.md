@@ -69,7 +69,7 @@ que alguien se los ponga desde la app
 
 ## Deuda: dos cabos sueltos al terminar una sesión en la web
 
-Los dos van juntos en un PR de la web, después de M3.
+Van en el PR de la web de después de M3, con la deuda siguiente.
 
 - **Cerrar sesión desde un editor con cambios sin guardar.** `logout()` cierra la sesión y después el
   router pregunta si salir. Quien elige quedarse sigue en el editor con la sesión ya cerrada. Hay que
@@ -77,6 +77,18 @@ Los dos van juntos en un PR de la web, después de M3.
 - **La dirección de la persona anterior.** Cuando la sesión caduca, `/login?redirect=…` recuerda dónde
   estaba. Si entra otra persona, se la lleva ahí: no ve datos ajenos, porque el guard la manda a un
   hogar suyo, pero le aparece «No existe ese hogar, o ya no perteneces a él».
+
+## Deuda: buscar y ordenar la despensa
+
+En el mismo PR de la web, después de M3.
+
+- **La búsqueda distingue tildes.** «lacteos» no encuentra «Lácteos», y en la app sí. El filtro está en
+  el servidor (`PantryItemSpecifications`, `lower(name) like`). La regla de la app, incluida la ñ, está
+  en `mobile/src/pantry/filter.ts`.
+- **«Queda menos» compara cifras de unidades distintas:** 2 kg sale antes que 500 g. La propuesta es
+  ordenar por la proporción del objetivo, como la banda de nivel, en la web y en la app a la vez. Falta
+  decidir dónde van los artículos sin objetivo. En la API, `sort=QUANTITY` no puede cambiar de
+  significado (regla 19): sería un orden nuevo.
 
 ## Resuelto: pantallas que desbordaban al 200 % de zoom
 

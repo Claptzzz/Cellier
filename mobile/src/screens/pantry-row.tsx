@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Badge } from '@/components/ui/badge';
@@ -11,7 +12,10 @@ import { espacio, radio } from '@/theme/tokens';
 /** Con menos ancho que este para el nombre, la cantidad baja a su propia línea. */
 const ANCHO_NOMBRE = 144;
 
-export function PantryRow({ articulo, hoy }: { articulo: Articulo; hoy: Date }) {
+type PantryRowProps = { articulo: Articulo; hoy: Date };
+
+/** Con `memo`: al buscar, cada tecla vuelve a pintar la lista, y las que siguen no cambiaron. */
+export const PantryRow = memo(function PantryRow({ articulo, hoy }: PantryRowProps) {
   const { colores, sombras } = useTheme();
   const { fontScale } = useWindowDimensions();
   const { product, quantity } = articulo;
@@ -62,7 +66,7 @@ export function PantryRow({ articulo, hoy }: { articulo: Articulo; hoy: Date }) 
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   fila: {
