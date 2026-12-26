@@ -7,6 +7,7 @@ import { anunciar } from '@/components/ui/announce';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
+import { RadioRow } from '@/components/ui/radio-row';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { resumenDeHogar } from '@/household/describe';
@@ -16,34 +17,6 @@ import { useTheme } from '@/theme/theme';
 import { espacio, radio, TACTO } from '@/theme/tokens';
 
 type Hogar = components['schemas']['HouseholdSummary'];
-
-function Fila({ hogar, activo, onPress }: { hogar: Hogar; activo: boolean; onPress: () => void }) {
-  const { colores } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ checked: activo }}
-      accessibilityLabel={`${hogar.name}. ${resumenDeHogar(hogar)}`}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.fila,
-        {
-          backgroundColor: activo
-            ? colores.accentWeak
-            : pressed
-              ? colores.surfaceSunken
-              : 'transparent',
-        },
-      ]}
-    >
-      <View style={styles.textos}>
-        <Text variant="enfasis">{hogar.name}</Text>
-        <Text tone="textMuted">{resumenDeHogar(hogar)}</Text>
-      </View>
-      {activo && <Icon name="check" tone="accent" />}
-    </Pressable>
-  );
-}
 
 /** El nombre del hogar abierto. Al tocarlo se cambia a otro. */
 export function HouseholdSwitcher({ hogar }: { hogar: Hogar }) {
@@ -94,10 +67,11 @@ export function HouseholdSwitcher({ hogar }: { hogar: Hogar }) {
       <BottomSheet open={abierta} onClose={() => setAbierta(false)} title="Tus hogares">
         <View accessibilityRole="radiogroup" style={styles.lista}>
           {yo.data?.households.map((uno) => (
-            <Fila
+            <RadioRow
               key={uno.id}
-              hogar={uno}
-              activo={uno.id === hogar.id}
+              title={uno.name}
+              detail={resumenDeHogar(uno)}
+              checked={uno.id === hogar.id}
               onPress={() => cambiar(uno)}
             />
           ))}
@@ -143,14 +117,4 @@ const styles = StyleSheet.create({
   },
   nombre: { flexShrink: 1 },
   lista: { gap: espacio[1] },
-  fila: {
-    minHeight: TACTO,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: espacio[3],
-    paddingHorizontal: espacio[3],
-    paddingVertical: espacio[2],
-    borderRadius: radio.md,
-  },
-  textos: { flex: 1 },
 });

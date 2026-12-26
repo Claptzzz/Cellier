@@ -139,6 +139,24 @@ Android, porque es el `aud` que comprueba el backend. No es un secreto.
   Antes de quitarlo, cambia el tema con la app abierta en un Android 12-14: los iconos tienen que
   cambiar.
 
+### `modules/night-mode`
+
+- **Por qué existe:** `Appearance.setColorScheme` no sobrevive al cierre de la app, así que con un
+  tema distinto al del teléfono la app abría con el contrario hasta cargar React Native. Android 12 y
+  posteriores recuerdan dos cosas, y hacen falta las dos: `setApplicationNightMode` para la ventana de
+  la app y `setSplashScreenTheme` para la pantalla de arranque, que pinta el sistema.
+- **Medido en un Xiaomi con Android 14**, grabando la apertura en frío:
+
+  | Teléfono / app | Sin el módulo | Solo `setApplicationNightMode` | Con las dos |
+  |---|---|---|---|
+  | Claro / oscuro | Blanco y salto brusco | Blanco y fundido | Oscuro desde el principio |
+  | Oscuro / claro | Oscuro y salto brusco | Oscuro y fundido | Oscuro y fundido |
+
+- **Lo que queda:** con el teléfono en oscuro, Xiaomi oscurece la pantalla de arranque clara (unos
+  0,2 s). Ni `forceDarkAllowed=false` ni `isLightTheme=false` lo evitan. En Android 11 y anteriores
+  el módulo no hace nada.
+- **Se quita cuando** React Native o Expo guarden el tema de la app en el sistema.
+
 ### La guarda de `dismiss()` en `src/components/ui/bottom-sheet.tsx`
 
 - **Por qué existe:** en `@gorhom/bottom-sheet` 5.2.14, un `dismiss()` a una hoja que no está
@@ -160,6 +178,9 @@ Android, porque es el `aud` que comprueba el backend. No es un secreto.
   recalcula sus contrastes. Los demás tokens están en `tokens.ts`. Los componentes toman el color de `useTheme()`, nunca un hex.
 - `src/components/ui/` tiene los componentes base. Un icono nuevo se añade en `phosphor.js`,
   `phosphor.d.ts` e `icon.tsx`.
+- **El tema se elige en Ajustes** (`/settings`, desde la pestaña Hogar) y es de este teléfono: no lee
+  ni escribe el `themePreference` de la cuenta, que es el de la web. Se guarda de forma síncrona, y la
+  barra de navegación lo sigue por `setNavigationBarIconsDark`.
 - **`showToast` avisa a TalkBack** con `announceForAccessibility`. `sonner-native` no anuncia nada, y
   una región viva dentro del aviso tampoco se oyó en el teléfono.
 - **`/dev/ui`** los enseña todos y deja elegir el tema. En desarrollo se abre con
@@ -193,7 +214,7 @@ público, y no bloquea ninguna pantalla.
 
 ## La sesión
 
-`src/session/`. Las pantallas usan `api` (`src/api/client.ts`), que pone el access token y lo
+`src/session/`. Las pantallas usan `useApi()` (`src/session/scope.tsx`), que pone el access token y lo
 renueva; `apiPublica` es solo para `/auth/**`. `useSesion()` dice `cargando`, `abierta` o
 `cerrada`: `cargando` no es "sin sesión".
 
@@ -288,7 +309,7 @@ parece pasar sin probarlo. Hay que tocar con el dedo o crear una pantalla tácti
 - **`HouseholdGate` envuelve todo `/h/[householdId]/…`.** Si el hogar no está en tu lista, avisa y
   te lleva a otro.
 - **Un 403 o un 404 de `/households/{id}/…` vuelve a pedir `/me`** (`access.ts`, conectado en
-  `api`), y con esa respuesta decide `HouseholdGate`. No expulsa directamente porque un 404 también
+  `src/api/client.ts`), y con esa respuesta decide `HouseholdGate`. No expulsa directamente porque un 404 también
   puede ser un producto borrado, y un 403, un cambio de rol: ahí sigues siendo miembro. Las pantallas
   nuevas no tienen que hacer nada.
 - **El último hogar se guarda por usuario** (`last.ts`), y solo se usa si sigue en la lista. Se

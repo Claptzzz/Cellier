@@ -30,6 +30,7 @@ function Pantallas() {
         <Stack.Screen name="join" />
         <Stack.Screen name="another" />
         <Stack.Screen name="requests" />
+        <Stack.Screen name="settings" />
       </Stack.Protected>
       <Stack.Protected guard={sesion === 'cerrada'}>
         <Stack.Screen name="login" />

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- La pantalla de arranque con el tema elegido. Los colores son `surface` de src/theme/colors.ts; un test los compara. -->
+<resources>
+  <style name="CellierSplashClaro" parent="android:Theme.Material.Light.NoActionBar">
+    <item name="android:windowSplashScreenBackground">#F3F5F6</item>
+    <item name="android:windowBackground">#F3F5F6</item>
+    <item name="android:statusBarColor">@android:color/transparent</item>
+    <item name="android:navigationBarColor">@android:color/transparent</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:windowLightNavigationBar">true</item>
+  </style>
+  <style name="CellierSplashOscuro" parent="android:Theme.Material.NoActionBar">
+    <item name="android:windowSplashScreenBackground">#10161B</item>
+    <item name="android:windowBackground">#10161B</item>
+    <item name="android:statusBarColor">@android:color/transparent</item>
+    <item name="android:navigationBarColor">@android:color/transparent</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:windowLightNavigationBar">false</item>
+  </style>
+</resources>

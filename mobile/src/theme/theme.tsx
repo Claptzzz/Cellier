@@ -6,6 +6,7 @@ import { Appearance, useColorScheme } from 'react-native';
 
 import { type Colores, colores } from './colors';
 import { setNavigationBarIconsDark } from './navigation-bar';
+import { recordarNoche } from './night-mode';
 import { type Esquema, sombras } from './tokens';
 
 export const MODOS = ['claro', 'oscuro', 'sistema'] as const;
@@ -26,6 +27,7 @@ function leerModo(): Modo {
 
 /** Avisa también a lo nativo (menús, teclado, selección de texto), no solo a los componentes. */
 function aplicarANativo(modo: Modo): void {
+  recordarNoche(modo === 'sistema' ? null : modo === 'oscuro');
   Appearance.setColorScheme(
     modo === 'sistema' ? 'unspecified' : modo === 'oscuro' ? 'dark' : 'light',
   );
@@ -61,7 +63,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const setModo = (nuevo: Modo) => {
     setModoEstado(nuevo);
     aplicarANativo(nuevo);
-    Storage.setItem(CLAVE, nuevo).catch(() => {});
+    try {
+      // Síncrono: Android puede cerrar la app en cualquier momento después de tocar.
+      Storage.setItemSync(CLAVE, nuevo);
+    } catch {
+      // Se aplica igual, hasta cerrar la app.
+    }
   };
 
   return (

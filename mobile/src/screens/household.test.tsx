@@ -4,7 +4,7 @@ import Storage from 'expo-sqlite/kv-store';
 import * as Clipboard from 'expo-clipboard';
 import { router, Stack } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
-import { AccessibilityInfo, Linking, Platform, Share } from 'react-native';
+import { AccessibilityInfo, Linking, Platform, Share, StyleSheet } from 'react-native';
 
 import { type Api, crearApi } from '@/api/client';
 import type { components } from '@/api/schema';
@@ -13,7 +13,8 @@ import { crearQueryClient } from '@/query/client';
 import { conectarSesion } from '@/query/session';
 import { despertarServidor } from '@/server/wake';
 import { ContextoApi } from '@/session/scope';
-import { abrirSesion, leerSesionActual } from '@/session/session';
+import { abrirSesion, leerSesion, leerSesionActual } from '@/session/session';
+import { colores } from '@/theme/colors';
 import { ThemeProvider } from '@/theme/theme';
 
 import { CreateHousehold } from './create-household';
@@ -25,6 +26,7 @@ import { HouseholdTabs } from './household-tabs';
 import { JoinHousehold } from './join-household';
 import { Pantry } from './pantry';
 import { SentRequests } from './sent-requests';
+import { Settings } from './settings';
 
 type Esquemas = components['schemas'];
 type Hogar = Esquemas['HouseholdSummary'];
@@ -67,6 +69,8 @@ const solicitud = (status: string) => ok([pedida(status)]);
 
 beforeEach(async () => {
   Storage.clearSync();
+  // Una revocación pendiente la heredaría el test siguiente.
+  (globalThis as unknown as { almacenSeguro: Map<string, string> }).almacenSeguro.clear();
   jest.mocked(showToast).mockClear();
   pedidas = [];
   servidor = {
@@ -140,6 +144,7 @@ async function abrir(initialUrl = '/') {
       join: JoinHousehold,
       another: AnotherHousehold,
       requests: SentRequests,
+      settings: Settings,
     },
     { initialUrl },
   ));
@@ -280,6 +285,54 @@ describe('la pantalla del hogar', () => {
     expect(compartir).toHaveBeenLastCalledWith({
       message: `Entra a ${h.name} en Cellier con el código K7M2QP9X`,
     });
+  });
+});
+
+describe('ajustes', () => {
+  const elegido = () =>
+    screen
+      .getAllByRole('radio')
+      .filter((f) => (f.props.accessibilityState as { checked: boolean }).checked)
+      .map((f) => f.props.accessibilityLabel as string);
+
+  test('se abren desde Hogar, y «Volver» regresa ahí', async () => {
+    await abrir('/h/rivas/home');
+    // Cerrar sesión se mudó: no queda en los dos sitios.
+    expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).toBeNull();
+    await pulsar('Ajustes');
+    expect(ruta()).toBe('/settings');
+    expect(screen.getByText('ana@e2e.cellier.test')).toBeTruthy();
+    await pulsar('Volver');
+    expect(ruta()).toBe('/h/rivas/home');
+  });
+
+  test('el tema elegido se marca, se aplica al momento y sigue al reabrir', async () => {
+    await abrir('/settings');
+    expect(elegido()).toEqual(['Sistema. Igual que el teléfono']);
+    await fireEvent.press(screen.getByRole('radio', { name: 'Oscuro' }));
+    await asentar();
+    expect(elegido()).toEqual(['Oscuro']);
+    expect(StyleSheet.flatten(screen.getByText('Ajustes').props.style)).toMatchObject({
+      color: colores.oscuro.text,
+    });
+    await abrir('/settings');
+    expect(elegido()).toEqual(['Oscuro']);
+  });
+
+  test('cierra la sesión', async () => {
+    await abrir('/settings');
+    await pulsar('Cerrar sesión');
+    expect(leerSesion()).toBe('cerrada');
+  });
+
+  test('si la cuenta no carga, lo dice, y aun así se puede cerrar sesión', async () => {
+    servidor['/api/v1/me'] = { status: 500, body: {} };
+    await abrir('/settings');
+    expect(screen.getByText('No pudimos cargar tu cuenta.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeTruthy();
+    servidor['/api/v1/me'] = perfil('ana', RIVAS);
+    await pulsar('Volver a cargar');
+    expect(screen.getByText('ana@e2e.cellier.test')).toBeTruthy();
   });
 });
 

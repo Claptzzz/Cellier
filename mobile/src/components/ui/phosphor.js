@@ -7,6 +7,7 @@ export { ArrowsClockwiseIcon } from 'phosphor-react-native/src/icons/ArrowsClock
 export { CaretDownIcon } from 'phosphor-react-native/src/icons/CaretDown';
 export { CheckIcon } from 'phosphor-react-native/src/icons/Check';
 export { CopyIcon } from 'phosphor-react-native/src/icons/Copy';
+export { GearIcon } from 'phosphor-react-native/src/icons/Gear';
 export { HouseIcon } from 'phosphor-react-native/src/icons/House';
 export { InfoIcon } from 'phosphor-react-native/src/icons/Info';
 export { MinusIcon } from 'phosphor-react-native/src/icons/Minus';
