@@ -20,9 +20,9 @@ const NOT_AVAILABLE = 'No existe ese hogar, o ya no perteneces a él.';
  * <ol>
  *   <li><b>Pertenece al hogar de la URL.</b> Pasa.</li>
  *   <li><b>No tiene ningún hogar.</b> A la bienvenida… salvo que tenga una solicitud
- *       pendiente, en cuyo caso va a la pantalla de espera. Enseñarle «crea tu primer
- *       hogar» a quien ya pidió entrar en uno y aguarda respuesta le dice que su
- *       solicitud se perdió.</li>
+ *       pendiente, o no se sepa si la tiene, en cuyo caso va a la pantalla de espera.
+ *       Enseñarle «crea tu primer hogar» a quien ya pidió entrar en uno y aguarda
+ *       respuesta le dice que su solicitud se perdió.</li>
  *   <li><b>Tiene hogares, pero no ese.</b> Se le lleva a uno suyo, conservando la
  *       sección, y se le avisa con el texto del backend.</li>
  * </ol>
@@ -48,9 +48,7 @@ export const householdGuard: CanActivateFn = (route, state): Observable<boolean 
 
   if (!context.hasHouseholds()) {
     // Sin hogares: la respuesta depende de si ya hay algo en marcha.
-    return myRequests
-      .ensureLoaded()
-      .pipe(map(() => router.createUrlTree([myRequests.hasPending() ? '/onboarding/pending' : '/onboarding'])));
+    return myRequests.landingUrl().pipe(map((url) => router.createUrlTree([url])));
   }
 
   // Tiene hogares, pero no este. Se conserva la sección para no dejarle en otro sitio

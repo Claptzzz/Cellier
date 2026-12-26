@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
+import { Observable, catchError, map, of, switchMap, timeout } from 'rxjs';
 
-import { AuthService } from '../../core/auth/auth.service';
+import { AuthService, PROFILE_LOAD_TIMEOUT_MS } from '../../core/auth/auth.service';
 import { HouseholdApi } from '../../core/household/household.api';
 import { HouseholdContextService } from '../../core/household/household-context.service';
 import type { JoinRequestStatus, MyJoinRequest } from '../../core/household/household.models';
@@ -16,6 +17,12 @@ import { EmptyState } from '../../shared/ui/empty-state';
 import { Icon } from '../../shared/ui/icon';
 import type { IconName } from '../../shared/ui/icon.data';
 import { Skeleton } from '../../shared/ui/skeleton';
+
+interface Row {
+  readonly request: MyJoinRequest;
+  /** Si el usuario pertenece hoy al hogar. `APPROVED` no lo dice: sobrevive a una expulsión. */
+  readonly isMember: boolean;
+}
 
 interface StatusLook {
   readonly label: string;
@@ -71,7 +78,29 @@ const STATUS: Record<JoinRequestStatus, StatusLook> = {
         </p>
       </header>
 
-      @if (loading()) {
+      @if (failed()) {
+        <div class="flex flex-col items-center">
+          <div role="alert">
+            <ui-empty-state
+              icon="warning-circle"
+              title="No pudimos cargar tus solicitudes"
+              description="Si enviaste alguna, no se ha perdido. Puede ser tu conexión, o que el servicio esté caído un momento." />
+          </div>
+          <ui-button
+            variant="primary"
+            icon="arrows-clockwise"
+            [loading]="retrying()"
+            (pressed)="retry()">
+            Reintentar
+          </ui-button>
+          @if (failedAgain()) {
+            <p class="mt-4 text-center text-[13px] text-text-muted" role="status">
+              Sigue sin responder. Espera un momento y vuelve a intentarlo.
+            </p>
+          }
+        </div>
+
+      } @else if (rows() === null) {
         <!-- Esqueleto con la forma de la lista, no un indicador centrado: así el
              contenido no salta de sitio al llegar. -->
         <div class="flex flex-col gap-3" aria-busy="true">
@@ -88,7 +117,7 @@ const STATUS: Record<JoinRequestStatus, StatusLook> = {
           }
         </div>
 
-      } @else if (requests().length === 0) {
+      } @else if (rows()?.length === 0) {
         <ui-empty-state
           icon="tray"
           title="Todavía no has pedido entrar a ningún hogar"
@@ -98,12 +127,13 @@ const STATUS: Record<JoinRequestStatus, StatusLook> = {
 
       } @else {
         <ul class="flex flex-col gap-3">
-          @for (request of requests(); track request.id) {
+          @for (row of rows(); track row.request.id) {
+            @let request = row.request;
             <li>
               <ui-card>
                 <div class="flex flex-col gap-3">
                   <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-                    <p class="min-w-0 flex-1 text-[16px] font-medium text-text">
+                    <p class="min-w-0 flex-1 text-[16px] font-medium text-text max-[256px]:basis-full">
                       {{ request.householdName }}
                     </p>
                     <ui-badge [tone]="look(request.status).tone" [icon]="look(request.status).icon">
@@ -128,7 +158,7 @@ const STATUS: Record<JoinRequestStatus, StatusLook> = {
                         Retirar solicitud
                       </ui-button>
                     </div>
-                  } @else if (request.status === 'APPROVED') {
+                  } @else if (request.status === 'APPROVED' && row.isMember) {
                     <div class="flex">
                       <ui-button
                         variant="secondary"
@@ -137,8 +167,11 @@ const STATUS: Record<JoinRequestStatus, StatusLook> = {
                         Entrar a {{ request.householdName }}
                       </ui-button>
                     </div>
-                  } @else if (request.status === 'REJECTED' || request.status === 'CANCELLED') {
+                  } @else {
                     <p class="text-[13px] text-text-muted">
+                      @if (request.status === 'APPROVED') {
+                        Ya no perteneces a este hogar.
+                      }
                       Puedes volver a pedirlo con el código del hogar.
                     </p>
                   }
@@ -147,7 +180,11 @@ const STATUS: Record<JoinRequestStatus, StatusLook> = {
             </li>
           }
         </ul>
+      }
 
+      <!-- También con el fallo: quien nunca pidió nada llega aquí igual, y sin este enlace
+           no tendría cómo crear su hogar. El vacío ya trae el suyo. -->
+      @if (failed() || rows()?.length) {
         <div class="mt-8 text-center">
           <a
             routerLink="/onboarding"
@@ -169,17 +206,59 @@ export class PendingRequestsPage {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
-  protected readonly loading = signal(true);
   protected readonly cancelling = signal<string | null>(null);
   protected readonly entering = signal<string | null>(null);
 
-  protected readonly requests = this.myRequests.requests;
+  /** `null` hasta saberlo todo: las solicitudes y si sigue perteneciendo a esos hogares. */
+  protected readonly rows = signal<readonly Row[] | null>(null);
+  protected readonly failed = signal(false);
+  protected readonly failedAgain = signal(false);
+  protected readonly retrying = signal(false);
+
   protected readonly hasHouseholds = this.context.hasHouseholds;
 
   constructor() {
     // Recarga siempre. Venir aquí es el gesto de preguntar «¿ya me respondieron?», y
     // servir lo cacheado respondería con lo que ya se sabía.
-    this.myRequests.reload().subscribe(() => this.loading.set(false));
+    this.load().subscribe();
+  }
+
+  /**
+   * Primero las solicitudes y después el perfil, no a la vez: así, si aparece aceptada, la
+   * lista de hogares es posterior a esa respuesta y no enseña como expulsada a la persona
+   * recién aceptada. Emite si se pudo cargar.
+   */
+  private load(): Observable<boolean> {
+    return this.myRequests.reload().pipe(
+      switchMap((requests) => {
+        if (!requests?.some((request) => request.status === 'APPROVED')) {
+          return of(requests);
+        }
+        return this.auth.loadProfile().pipe(
+          timeout({ each: PROFILE_LOAD_TIMEOUT_MS }),
+          map(() => requests),
+          catchError(() => of(null)),
+        );
+      }),
+      map((requests) => {
+        this.failed.set(requests === null);
+        if (requests) {
+          this.rows.set(
+            requests.map((request) => ({ request, isMember: this.context.isMine(request.householdId) })),
+          );
+        }
+        return requests !== null;
+      }),
+    );
+  }
+
+  protected retry(): void {
+    this.retrying.set(true);
+    this.failedAgain.set(false);
+    this.load().subscribe((ok) => {
+      this.retrying.set(false);
+      this.failedAgain.set(!ok);
+    });
   }
 
   protected look(status: JoinRequestStatus): StatusLook {
@@ -187,12 +266,9 @@ export class PendingRequestsPage {
   }
 
   /**
-   * El perfil de la sesión no sabe todavía del hogar: se aprobó por una acción de OTRA
-   * persona, mientras esta pestaña seguía abierta con la lista de hogares de antes. Sin
-   * recargarlo primero, `householdGuard` vería un hogar que no reconoce y rebotaría a
-   * quien se acaba de aceptar como si fuera ajeno —el mismo caso que resuelve
-   * `enterHousehold` en `onboarding-page.ts` tras crear un hogar, aquí con la causa
-   * inversa: el cambio lo hizo otro miembro, no esta sesión.
+   * Vuelve a leer el perfil antes de entrar: entre pintar el botón y pulsarlo pueden haber
+   * expulsado a esta persona. Entonces no se navega —el guard la devolvería aquí mismo, sin
+   * que se note nada— y se repinta lo que ahora es cierto.
    */
   protected enterHousehold(request: MyJoinRequest): void {
     this.entering.set(request.id);
@@ -201,7 +277,11 @@ export class PendingRequestsPage {
     this.auth.loadProfile().subscribe({
       next: () => {
         this.entering.set(null);
-        void this.router.navigate(destino);
+        if (this.context.isMine(request.householdId)) {
+          void this.router.navigate(destino);
+        } else {
+          this.load().subscribe();
+        }
       },
       error: () => {
         this.entering.set(null);
@@ -226,14 +306,14 @@ export class PendingRequestsPage {
       next: () => {
         this.cancelling.set(null);
         this.toast.success('Solicitud retirada', `Ya no esperas respuesta de ${request.householdName}.`);
-        this.myRequests.reload().subscribe();
+        this.load().subscribe();
       },
       error: () => {
         this.cancelling.set(null);
         // El aviso del error lo da el interceptor. Aquí se recarga porque el motivo más
         // probable de un 409 es que alguien la haya resuelto mientras tanto, y entonces
         // lo que la pantalla muestra ya no es cierto.
-        this.myRequests.reload().subscribe();
+        this.load().subscribe();
       },
     });
   }
