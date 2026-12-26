@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { installLocalStorage } from '../../../testing/local-storage';
 import { ThemeService } from '../theme/theme.service';
-import { AuthService, REFRESH_LOCK_NAME, REFRESH_TOKEN_STORAGE_KEY } from './auth.service';
+import { AuthService, NoSessionError, REFRESH_LOCK_NAME, REFRESH_TOKEN_STORAGE_KEY } from './auth.service';
 import type { AuthResponse, UserProfile } from './auth.models';
 
 const PERFIL: UserProfile = {
@@ -158,6 +158,28 @@ describe('AuthService', () => {
 
       const peticion = http.expectOne('/api/v1/auth/logout');
       expect(peticion.request.body).toEqual({ refreshToken: 'refresh-de-otra-pestana' });
+      // Tiene que llegar aunque la página se recargue a continuación.
+      expect(peticion.request.keepalive).toBe(true);
+      expect(auth.isAuthenticated()).toBe(false);
+      expect(localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY)).toBeNull();
+    });
+
+    it('cerrar sesión durante un canje no la vuelve a abrir, y revoca también el token nuevo', () => {
+      const { auth, http } = setUp();
+      let fallo: unknown;
+      auth.refresh().subscribe({ error: (e) => (fallo = e) });
+      const canje = http.expectOne('/api/v1/auth/refresh');
+
+      auth.logout();
+      http.expectOne('/api/v1/auth/logout').flush(null);
+      canje.flush(respuesta('nuevo'));
+
+      expect(fallo).toBeInstanceOf(NoSessionError);
+      expect(http.expectOne('/api/v1/auth/logout').request.body).toEqual({
+        refreshToken: 'refresh-nuevo',
+      });
+      expect(auth.isAuthenticated()).toBe(false);
+      expect(localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY)).toBeNull();
     });
   });
 
