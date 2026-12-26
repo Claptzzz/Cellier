@@ -80,6 +80,13 @@ la decisión tiene que quedar escrita.
    pregunta 1. Exportar los datos no afecta a nadie
    ni es irreversible, pero se hace pocas veces y no cumple ninguna de las tres de la
    pregunta 2.
+
+   **Excepción: el objetivo, el vencimiento y quitar un artículo van en la app** (decidida en M3,
+   el 2026-12-26). Fijar un objetivo o quitar un artículo se hace pocas veces, y por la pregunta 3
+   irían a la web. Pero la web no tiene pantalla para ninguna de las tres cosas, así que hoy no se
+   podrían hacer en ningún sitio, y sin objetivo la banda de nivel nunca enseña una proporción. Que
+   la web no las tenga es una deuda, anotada en
+   [frontend-verificacion.md](../frontend-verificacion.md).
 9. **Backend en Azure Container Apps, con Azure Database for PostgreSQL Flexible Server.**
    Una sola imagen de contenedor con la API y la web. La migración está hecha (diciembre de
    2026): CI en verde en `main` sube la imagen a `ghcr.io` y el despliegue es manual, con

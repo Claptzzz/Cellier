@@ -255,6 +255,19 @@ arranca su Postgres (`cellier.efimera=on`), no por el nombre ni el puerto.
 parece pasar sin probarlo. Hay que tocar con el dedo o crear una pantalla táctil virtual con
 `adb shell uinput`. `uiautomator dump` tampoco sirve: desconecta TalkBack mientras se ejecuta.
 
+## La despensa y las pestañas
+
+- **`HouseholdTabs` es la barra**, con nuestros tokens. Una pestaña entra en `PESTANAS` cuando existe
+  su pantalla. La primera es la inicial, y a ella vuelve «atrás».
+- **Dentro de un hogar, su id sale de `useHogarAbierto()`**, no de `useLocalSearchParams`: Expo Router
+  no le pasa los parámetros de la ruta a una pestaña que no estaba en ella al abrir.
+- **La posición de una pestaña («1 de 2») va en `accessibilityHint`.** React Native da el rol y si está
+  elegida, pero no le dice a TalkBack cuántas hay.
+- **Lo que dice una fila sale de `describirFila`** (`src/pantry/describe.ts`), y la prioridad de los
+  avisos, de [design-system.md](../docs/design-system.md). Para TalkBack la fila es una sola frase.
+- **La lista se pide entera** y se vuelve a pedir al volver a la app o al tirar hacia abajo. No se
+  sondea ni se guarda en disco: sin red al abrir, es un error y nunca «vacía».
+
 ## Los hogares
 
 `src/household/` tiene los datos y `src/screens/` las pantallas. Las rutas son como las de la web:
@@ -297,7 +310,9 @@ parece pasar sin probarlo. Hay que tocar con el dedo o crear una pantalla tácti
   hoja. Lo hace `BottomSheet`, así que las hojas nuevas no tienen que hacer nada.
 - **La hoja se pinta fuera de la navegación** (el proveedor de gorhom está en la raíz): lo que
   necesite `useIsFocused` va en el componente que la abre, no dentro.
-- **Tras crear o pedir ingreso, `irALaEntrada`** vacía la pila, para que «atrás» salga de la app.
+- **Tras crear o pedir ingreso se vacía la pila** (`go-home.ts`), para que «atrás» no vuelva al
+  formulario. Un hogar recién creado se abre en Hogar esa vez, con el código a la vista; en adelante
+  la app abre en Despensa.
 - **`Screen` lleva `KeyboardAvoidingView`:** Android ya no encoge la ventana al abrir el teclado, y
   con la fuente grande tapaba el botón sin poder desplazarse hasta él.
 

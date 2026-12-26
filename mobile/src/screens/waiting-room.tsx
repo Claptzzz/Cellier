@@ -108,7 +108,7 @@ export function Accepted({ userId, solicitud }: { userId: string; solicitud: Sol
           recordarHogar(userId, householdId);
           // Sin dejar debajo el hogar en el que estabas.
           if (router.canDismiss()) router.dismissAll();
-          router.replace({ pathname: '/h/[householdId]/home', params: { householdId } });
+          router.replace({ pathname: '/h/[householdId]/pantry', params: { householdId } });
         }}
       />
     </View>

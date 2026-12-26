@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 
 import { Skeleton } from '@/components/ui/skeleton';
 import { showToast } from '@/components/ui/toast';
+import { HogarAbierto } from '@/household/current';
 import { recordarHogar } from '@/household/last';
 import { useYo } from '@/household/queries';
 import { useTheme } from '@/theme/theme';
@@ -35,9 +36,11 @@ export function HouseholdGate() {
 
   if (esMio) {
     return (
-      <Stack
-        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colores.surface } }}
-      />
+      <HogarAbierto value={householdId}>
+        <Stack
+          screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colores.surface } }}
+        />
+      </HogarAbierto>
     );
   }
   // Con una consulta en marcha, o si falló, todavía no se sabe: pudieron aceptarte hace un momento.

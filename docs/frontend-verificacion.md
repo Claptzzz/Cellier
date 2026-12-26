@@ -59,6 +59,14 @@ tiempo. Quitarlas debería dejarlo en dos o tres minutos.
 Mientras tanto lleva una línea de progreso a stderr. No lo arregla: sólo evita que se mate
 creyendo que está colgado, que es lo que pasó la primera vez.
 
+## Deuda: en la web no se puede fijar el objetivo ni el vencimiento, ni quitar un artículo
+
+**Abierta (2026-12-26).** La API lo permite todo (`PATCH` y `DELETE` de
+`/pantry/items/{itemId}`, y `expiresAt` y `parLevel` al crear), pero la web solo envía nombre,
+unidad y cantidad. Un artículo creado en ella sale sin fecha y con la banda de nivel neutra hasta
+que alguien se los ponga desde la app
+([ADR 020](adr/020-decisiones-de-la-fase-2.md), punto 8).
+
 ## Resuelto: pantallas que desbordaban al 200 % de zoom
 
 375 px al 200 % son 188 px de CSS. `shots.mjs` solo medía ese ancho en `/dev/ui`, y al pasar por
