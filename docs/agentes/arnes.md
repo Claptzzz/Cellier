@@ -34,5 +34,11 @@ solo `npm run e2e -- --project=chromium-desktop` y Safari lo comprueba el CI.
 - Cada script necesita un caso que DEBE fallar, ejercitado al tocarlo, para demostrar que
   sigue midiendo.
 
+## Deudas
+
+- **`shots.mjs`: las fechas de ejemplo pueden correrse un día.** `enDias` suma los días en hora local
+  y los escribe con `toISOString()`, que es UTC. En Chile, desde las 20 o 21 h, «vence en 2 días» sale
+  como 3. Hay que formar la fecha con el año, el mes y el día locales.
+
 Las mismas reglas valen para la verificación del móvil; cómo se aplican allí está en la skill
 `cellier-mobile-design` (sección "Cómo se verifica").

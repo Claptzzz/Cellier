@@ -34,15 +34,23 @@ const TOPE_INTENTO_MS = 10_000;
 const ENTRE_INTENTOS_MS = 1_000;
 const TOPE_LOGIN_MS = 30_000;
 
-let par: Par | null = null;
+/**
+ * Una sesión, desde que se abre hasta que se cierra; renovarla le cambia el par, no la sesión.
+ * `cierre` corta lo que esté haciendo, y nunca se vuelve a usar: la siguiente es otro objeto.
+ */
+export type Sesion = { par: Par; readonly cierre: AbortController };
+
+let actual: Sesion | null = null;
 let estado: EstadoSesion = 'cargando';
 let lectura: Promise<void> | null = null;
 let renovacion: Promise<string> | null = null;
 const oyentes = new Set<() => void>();
 
-function cambiar(nuevoPar: Par | null) {
-  par = nuevoPar;
-  estado = nuevoPar ? 'abierta' : 'cerrada';
+/** Abre una sesión con ese par, o ninguna. Lo que estuviera haciendo la anterior se corta. */
+function cambiar(par: Par | null) {
+  actual?.cierre.abort();
+  actual = par && { par, cierre: new AbortController() };
+  estado = actual ? 'abierta' : 'cerrada';
   oyentes.forEach((avisar) => avisar());
 }
 
@@ -95,14 +103,16 @@ export async function iniciarSesion(idToken: string): Promise<void> {
 
 /** Cierra la sesión en el teléfono ya; en el servidor, en cuanto se pueda hablar con él. */
 export async function cerrarSesion(): Promise<void> {
-  let cerrada: Par | null;
+  const sesion = actual;
+  if (!sesion) return;
+  let apuntado: Par;
   do {
-    cerrada = par;
-    if (!cerrada) return;
+    apuntado = sesion.par;
     // Se apunta antes de borrar nada: si la app muere aquí, al abrirla se sigue sabiendo.
-    await apuntarRevocacion(cerrada.refreshToken).catch(() => {});
+    await apuntarRevocacion(apuntado.refreshToken).catch(() => {});
+    if (actual !== sesion) return;
     // Si se renovó mientras tanto, hay que revocar también el nuevo.
-  } while (par !== cerrada);
+  } while (sesion.par !== apuntado);
   cambiar(null);
   await borrarPar().catch(() => {});
   await olvidarCuenta().catch(() => {});
@@ -119,26 +129,26 @@ export async function revocarPendientes(): Promise<void> {
 /** Un 4xx es una respuesta firme. Sin respuesta, con un 5xx o si no se pudo guardar, no se sabe. */
 const esDudoso = (error: unknown) => !(error instanceof ApiError) || error.status >= 500;
 
-async function canjear(anterior: Par): Promise<string> {
+async function canjear(sesion: Sesion): Promise<string> {
   // Un canje enviado con el servidor dormido queda medio minuto en el aire, y si la app muere
   // entonces se pierden todas las sesiones (docs/reglas-sesion.md).
   await despertarServidor();
   for (let intento = 1; ; intento++) {
     try {
-      if (par !== anterior) throw new SinSesionError();
-      const nuevo = await guardar(await pedirPar(anterior.refreshToken));
-      if (par !== anterior) {
+      if (actual !== sesion) throw new SinSesionError();
+      const nuevo = await guardar(await pedirPar(sesion.par.refreshToken));
+      if (actual !== sesion) {
         // Se cerró la sesión durante el canje: este par tampoco puede quedar vivo.
         await apuntarRevocacion(nuevo.refreshToken);
         await borrarPar();
         throw new SinSesionError();
       }
-      cambiar(nuevo);
+      sesion.par = nuevo;
       return nuevo.accessToken;
     } catch (error) {
       if (error instanceof SinSesionError) throw error;
       if (error instanceof ApiError && error.status === 401) {
-        cambiar(null);
+        if (actual === sesion) cambiar(null);
         // Si no se puede borrar, el servidor volverá a rechazarlo la próxima vez.
         await borrarPar().catch(() => {});
         throw new SinSesionError();
@@ -150,35 +160,65 @@ async function canjear(anterior: Par): Promise<string> {
 }
 
 /** Un solo canje a la vez: presentar el mismo refresh token dos veces puede cerrar la sesión. */
-function renovar(caducado: string): Promise<string> {
+async function renovar(sesion: Sesion, caducado: string): Promise<string> {
+  if (actual !== sesion) throw new SinSesionError();
   if (renovacion) return renovacion;
-  if (!par) return Promise.reject(new SinSesionError());
   // Otra petición ya lo renovó mientras esta viajaba con el viejo.
-  if (par.accessToken !== caducado) return Promise.resolve(par.accessToken);
-  renovacion = canjear(par).finally(() => {
+  if (sesion.par.accessToken !== caducado) return sesion.par.accessToken;
+  renovacion = canjear(sesion).finally(() => {
     renovacion = null;
   });
   return renovacion;
 }
 
-async function tokenDeAcceso(): Promise<string> {
-  await restaurarSesion();
-  if (!par) throw new SinSesionError();
-  return par.caduca - Date.now() > MARGEN_MS ? par.accessToken : renovar(par.accessToken);
-}
+const tokenDeAcceso = async (sesion: Sesion) =>
+  sesion.par.caduca - Date.now() > MARGEN_MS
+    ? sesion.par.accessToken
+    : renovar(sesion, sesion.par.accessToken);
 
-function enviar(peticion: Request, token: string): Promise<Response> {
-  peticion.headers.set('Authorization', `Bearer ${token}`);
-  return fetch(peticion);
-}
+/**
+ * `fetch` atado a una sesión: usa su token y el de sus renovaciones, nunca el de otra. Ante un 401
+ * renueva y repite la petición una vez. Cuando la sesión se cierra, lo que esté en camino se
+ * cancela y lo que se pida después no sale: las dos cosas fallan con `SinSesionError`.
+ */
+export const fetchDe =
+  (sesion: Sesion | null) =>
+  async (peticion: Request): Promise<Response> => {
+    const cierre = sesion?.cierre.signal;
+    if (!cierre || cierre.aborted) throw new SinSesionError();
+    // `fetch` admite una sola señal: esta corta por el cierre o por la que ya traía la petición.
+    const aborto = new AbortController();
+    if (peticion.signal.aborted) aborto.abort();
+    peticion.signal.addEventListener('abort', () => aborto.abort());
 
-/** `fetch` con la sesión puesta. Ante un 401 renueva y repite la petición una vez. */
-export async function fetchConSesion(peticion: Request): Promise<Response> {
-  const token = await tokenDeAcceso();
-  const repetible = peticion.clone();
-  const respuesta = await enviar(peticion, token);
-  return respuesta.status === 401 ? enviar(repetible, await renovar(token)) : respuesta;
-}
+    const enviar = (copia: Request, token: string) => {
+      if (cierre.aborted) throw new SinSesionError();
+      copia.headers.set('Authorization', `Bearer ${token}`);
+      return fetch(copia, { signal: aborto.signal });
+    };
+    const completar = async () => {
+      const token = await tokenDeAcceso(sesion);
+      const repetible = peticion.clone();
+      const respuesta = await enviar(peticion, token);
+      return respuesta.status === 401
+        ? enviar(repetible, await renovar(sesion, token))
+        : respuesta;
+    };
+
+    let cortar = () => {};
+    const cortada = new Promise<never>((_, fallar) => {
+      cortar = () => {
+        aborto.abort();
+        fallar(new SinSesionError());
+      };
+    });
+    cierre.addEventListener('abort', cortar);
+    try {
+      return await Promise.race([completar(), cortada]);
+    } finally {
+      cierre.removeEventListener('abort', cortar);
+    }
+  };
 
 export function suscribirSesion(avisar: () => void): () => void {
   oyentes.add(avisar);
@@ -187,6 +227,10 @@ export function suscribirSesion(avisar: () => void): () => void {
 
 export function leerSesion(): EstadoSesion {
   return estado;
+}
+
+export function leerSesionActual(): Sesion | null {
+  return actual;
 }
 
 export function useSesion(): EstadoSesion {

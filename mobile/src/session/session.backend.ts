@@ -6,7 +6,8 @@ import { ENTRADA_MAXIMA_BYTES } from './tokens';
  */
 type App = {
   sesion: typeof import('./session');
-  api: typeof import('@/api/client').api;
+  /** El cliente de la sesión guardada. */
+  api: () => Promise<import('@/api/client').Api>;
   secureStore: typeof import('expo-secure-store');
 };
 type Par = { accessToken: string; refreshToken: string; caduca: number };
@@ -20,9 +21,14 @@ const { almacenSeguro: almacen, fetchDeVerdad } = globalThis as unknown as {
 function abrirApp(): App {
   let app: App | undefined;
   jest.isolateModules(() => {
+    const sesion = jest.requireActual<App['sesion']>('./session');
+    const { crearApi } = jest.requireActual<typeof import('@/api/client')>('@/api/client');
     app = {
-      sesion: jest.requireActual<App['sesion']>('./session'),
-      api: jest.requireActual<Pick<App, 'api'>>('@/api/client').api,
+      sesion,
+      api: async () => {
+        await sesion.restaurarSesion();
+        return crearApi(sesion.leerSesionActual());
+      },
       secureStore: jest.requireMock<App['secureStore']>('expo-secure-store'),
     };
   });
@@ -62,7 +68,7 @@ async function canjearYMorir(): Promise<Par> {
       return new Promise(() => {});
     });
   });
-  void api.GET('/api/v1/me');
+  void api().then((cliente) => cliente.GET('/api/v1/me'));
   return perdido;
 }
 
@@ -84,7 +90,7 @@ test('renueva una vez para varias peticiones a la vez', async () => {
   await abrirApp().sesion.abrirSesion(await entrar(email));
   caducar();
   const antes = guardado();
-  const { api } = abrirApp();
+  const api = await abrirApp().api();
   const respuestas = await Promise.all([1, 2, 3].map(() => api.GET('/api/v1/me')));
   expect(respuestas.map(({ data }) => data?.email)).toEqual(Array(3).fill(email));
   expect(guardado().refreshToken).not.toBe(antes.refreshToken);
@@ -100,7 +106,7 @@ test('dentro de la ventana, el refresh repetido recupera el mismo par', async ()
   expect(guardado()).toEqual(viejo);
 
   const app = abrirApp();
-  const { data } = await app.api.GET('/api/v1/me');
+  const { data } = await (await app.api()).GET('/api/v1/me');
   expect(data?.email).toBe(email);
   expect(guardado().accessToken).toBe(perdido.accessToken);
   expect(guardado().refreshToken).toBe(perdido.refreshToken);
@@ -150,7 +156,7 @@ test('fuera de la ventana cierra la familia, y la app vuelve al login', async ()
   await new Promise((seguir) => setTimeout(seguir, 61_000));
 
   const app = abrirApp();
-  await expect(app.api.GET('/api/v1/me')).rejects.toMatchObject({ name: 'SinSesionError' });
+  await expect(app.api().then((api) => api.GET('/api/v1/me'))).rejects.toMatchObject({ name: 'SinSesionError' });
   expect(app.sesion.leerSesion()).toBe('cerrada');
   expect(almacen.size).toBe(0);
 

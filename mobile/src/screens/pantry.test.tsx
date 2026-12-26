@@ -5,12 +5,14 @@ import { router, Stack } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import { Linking, StyleSheet } from 'react-native';
 
+import { type Api, crearApi } from '@/api/client';
 import type { components } from '@/api/schema';
 import type { Articulo } from '@/pantry/queries';
 import { crearQueryClient } from '@/query/client';
 import { conectarSesion } from '@/query/session';
 import { despertarServidor } from '@/server/wake';
-import { abrirSesion } from '@/session/session';
+import { ContextoApi } from '@/session/scope';
+import { abrirSesion, leerSesionActual } from '@/session/session';
 import { ThemeProvider } from '@/theme/theme';
 
 import { HouseholdGate } from './household-gate';
@@ -25,6 +27,7 @@ const DEPA = '/api/v1/households/depa/pantry/items';
 type Respuesta = unknown[] | 'sin red' | 'sin respuesta' | 500;
 
 let despensas: Record<string, Respuesta>;
+let api: Api;
 let cliente: ReturnType<typeof crearQueryClient>;
 let desconectar: () => void;
 let ruta: () => string;
@@ -69,6 +72,7 @@ beforeEach(async () => {
     refreshToken: 'refresco',
     expiresIn: 900,
   } as components['schemas']['AuthResponse']);
+  api = crearApi(leerSesionActual());
   cliente = crearQueryClient();
   // Los reintentos solo harían esperar.
   cliente.setDefaultOptions({ queries: { retry: false } });
@@ -89,11 +93,13 @@ async function abrir(initialUrl = '/h/rivas/pantry') {
   ({ getPathname: ruta } = await renderRouter(
     {
       _layout: () => (
-        <QueryClientProvider client={cliente}>
-          <ThemeProvider>
-            <Stack screenOptions={{ headerShown: false }} />
-          </ThemeProvider>
-        </QueryClientProvider>
+        <ContextoApi value={api}>
+          <QueryClientProvider client={cliente}>
+            <ThemeProvider>
+              <Stack screenOptions={{ headerShown: false }} />
+            </ThemeProvider>
+          </QueryClientProvider>
+        </ContextoApi>
       ),
       'h/[householdId]/_layout': HouseholdGate,
       'h/[householdId]/(tabs)/_layout': HouseholdTabs,

@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { api } from '@/api/client';
+import type { Api } from '@/api/client';
 import { ApiError, unwrap } from '@/api/error';
 import { conTope } from '@/api/timeout';
 import { Button } from '@/components/ui/button';
@@ -20,6 +20,7 @@ import {
 } from '@/household/join-code';
 import { CLAVE_SOLICITUDES, CLAVE_YO } from '@/household/queries';
 import { despertarServidor, useServidor } from '@/server/wake';
+import { useApi } from '@/session/scope';
 import { espacio } from '@/theme/tokens';
 
 import { FormError } from './form-error';
@@ -31,7 +32,7 @@ import { AvisoServidor } from './server-status';
 const TOPE_MS = 30_000;
 
 /** Repetirla es seguro: el servidor no admite dos pendientes en el mismo hogar. */
-async function pedirIngreso(joinCode: string) {
+async function pedirIngreso(api: Api, joinCode: string) {
   await despertarServidor();
   return conTope(TOPE_MS, (signal) =>
     unwrap(api.POST('/api/v1/join-requests', { body: { joinCode }, signal })),
@@ -40,13 +41,14 @@ async function pedirIngreso(joinCode: string) {
 
 export function JoinHousehold() {
   const router = useRouter();
+  const api = useApi();
   const cliente = useQueryClient();
   const servidor = useServidor();
   const [codigo, setCodigo] = useState('');
   const [incompleto, setIncompleto] = useState(false);
 
   const solicitud = useMutation({
-    mutationFn: pedirIngreso,
+    mutationFn: (joinCode: string) => pedirIngreso(api, joinCode),
     onSuccess: ({ householdName }) => {
       showToast('ok', {
         title: 'Solicitud enviada',

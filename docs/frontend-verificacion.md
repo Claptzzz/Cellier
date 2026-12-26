@@ -67,6 +67,17 @@ unidad y cantidad. Un artículo creado en ella sale sin fecha y con la banda de 
 que alguien se los ponga desde la app
 ([ADR 020](adr/020-decisiones-de-la-fase-2.md), punto 8).
 
+## Deuda: dos cabos sueltos al terminar una sesión en la web
+
+Los dos van juntos en un PR de la web, después de M3.
+
+- **Cerrar sesión desde un editor con cambios sin guardar.** `logout()` cierra la sesión y después el
+  router pregunta si salir. Quien elige quedarse sigue en el editor con la sesión ya cerrada. Hay que
+  preguntar antes de cerrarla.
+- **La dirección de la persona anterior.** Cuando la sesión caduca, `/login?redirect=…` recuerda dónde
+  estaba. Si entra otra persona, se la lleva ahí: no ve datos ajenos, porque el guard la manda a un
+  hogar suyo, pero le aparece «No existe ese hogar, o ya no perteneces a él».
+
 ## Resuelto: pantallas que desbordaban al 200 % de zoom
 
 375 px al 200 % son 188 px de CSS. `shots.mjs` solo medía ese ancho en `/dev/ui`, y al pasar por

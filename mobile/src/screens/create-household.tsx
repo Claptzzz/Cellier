@@ -13,6 +13,7 @@ import { CreacionDudosaError, crearHogar } from '@/household/create';
 import { recordarHogar } from '@/household/last';
 import { CLAVE_YO } from '@/household/queries';
 import { useServidor } from '@/server/wake';
+import { useApi } from '@/session/scope';
 import { espacio } from '@/theme/tokens';
 
 import { FormError } from './form-error';
@@ -25,13 +26,14 @@ const LARGO_MAXIMO = 80;
 
 export function CreateHousehold() {
   const router = useRouter();
+  const api = useApi();
   const cliente = useQueryClient();
   const servidor = useServidor();
   const [nombre, setNombre] = useState('');
   const [sinNombre, setSinNombre] = useState(false);
 
   const alta = useMutation({
-    mutationFn: crearHogar,
+    mutationFn: (nombreNuevo: string) => crearHogar(api, nombreNuevo),
     onSuccess: ({ id, yo }) => {
       cliente.setQueryData(CLAVE_YO, yo);
       recordarHogar(yo.id, id);
