@@ -10,15 +10,17 @@ import { recordarHogar } from '@/household/last';
 import { CLAVE_SOLICITUDES } from '@/household/queries';
 import { type Espera, marcarRetirada, retirarSolicitud, type Solicitud } from '@/household/waiting';
 import { useServidor } from '@/server/wake';
+import { useApi } from '@/session/scope';
 import { espacio } from '@/theme/tokens';
 
 import { FormError } from './form-error';
 
 function Pendiente({ solicitud }: { solicitud: Solicitud }) {
+  const api = useApi();
   const cliente = useQueryClient();
   const servidor = useServidor();
   const retirar = useMutation({
-    mutationFn: () => retirarSolicitud(solicitud.id),
+    mutationFn: () => retirarSolicitud(api, solicitud.id),
     onSuccess: (resultado) => {
       if (resultado === 'ya resuelta') return;
       marcarRetirada(cliente, CLAVE_SOLICITUDES, solicitud.id);

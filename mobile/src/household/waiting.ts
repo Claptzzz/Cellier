@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { api } from '@/api/client';
+import type { Api } from '@/api/client';
 import { ApiError, unwrap } from '@/api/error';
 import type { components } from '@/api/schema';
 import { conTope } from '@/api/timeout';
@@ -58,7 +58,10 @@ export const hayQueVer = (solicitudes: readonly Solicitud[]) =>
   solicitudes[0]?.status === 'REJECTED' || solicitudes.some(({ status }) => status === 'PENDING');
 
 /** Repetirla es seguro. Que ya estuviera resuelta no es un fallo: la lista fresca dirá cómo. */
-export async function retirarSolicitud(joinRequestId: string): Promise<'retirada' | 'ya resuelta'> {
+export async function retirarSolicitud(
+  api: Api,
+  joinRequestId: string,
+): Promise<'retirada' | 'ya resuelta'> {
   await despertarServidor();
   try {
     await conTope(TOPE_MS, (signal) =>

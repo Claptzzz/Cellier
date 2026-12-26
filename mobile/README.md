@@ -214,7 +214,15 @@ renueva; `apiPublica` es solo para `/auth/**`. `useSesion()` dice `cargando`, `a
   «Reintentar».
 - **Nunca se revoca durante un canje.** Se espera a que termine y se revoca también el par nuevo:
   si no, el canje contaría como reuso y cerraría todas las sesiones de la persona.
-- **Al cerrarse la sesión se vacía la caché** de TanStack Query (`src/query/session.ts`).
+- **Cada petición es de la sesión que la creó.** `SessionScope` (`src/session/scope.tsx`) crea un
+  cliente de la API y una caché por sesión. Al cerrarla, lo que está en camino se cancela y lo que se
+  pida después con ese cliente falla con `SinSesionError`, aunque ya haya entrado otra persona.
+- **No hay un cliente de la API que importar.** Se pide con `useApi()` en la pantalla y se pasa a
+  quien haga las peticiones. Así, algo de varios pasos, con temporizador o en cola sigue siendo de
+  quien lo empezó sin comprobar nada. No llames a `crearApi(leerSesionActual())` a mitad de una
+  operación: tomaría la sesión de ese momento.
+- **Lo que se guarde fuera de React entre peticiones** va por cliente (`WeakMap<Api, …>`) o por
+  usuario, como en `src/household/create.ts`.
 
 ### Inicio de sesión con Google
 

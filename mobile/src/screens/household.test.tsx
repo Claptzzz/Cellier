@@ -6,12 +6,14 @@ import { router, Stack } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import { AccessibilityInfo, Linking, Platform, Share } from 'react-native';
 
+import { type Api, crearApi } from '@/api/client';
 import type { components } from '@/api/schema';
 import { showToast } from '@/components/ui/toast';
 import { crearQueryClient } from '@/query/client';
 import { conectarSesion } from '@/query/session';
 import { despertarServidor } from '@/server/wake';
-import { abrirSesion } from '@/session/session';
+import { ContextoApi } from '@/session/scope';
+import { abrirSesion, leerSesionActual } from '@/session/session';
 import { ThemeProvider } from '@/theme/theme';
 
 import { CreateHousehold } from './create-household';
@@ -47,6 +49,7 @@ const DEPA = hogar('depa', 'Depa Ñuñoa', 'ADMIN');
 /** El servidor de mentira: cada ruta responde lo que haya aquí cuando se le pregunta. */
 let servidor: Record<string, Ruta>;
 let pedidas: string[];
+let api: Api;
 let cliente: ReturnType<typeof crearQueryClient>;
 let desconectar: () => void;
 
@@ -96,6 +99,7 @@ beforeEach(async () => {
     refreshToken: 'refresco',
     expiresIn: 900,
   } as Esquemas['AuthResponse']);
+  api = crearApi(leerSesionActual());
   cliente = crearQueryClient();
   // Los reintentos solo harían esperar.
   cliente.setDefaultOptions({ queries: { retry: false } });
@@ -119,11 +123,13 @@ async function abrir(initialUrl = '/') {
   ({ getPathname: ruta } = await renderRouter(
     {
       _layout: () => (
-        <QueryClientProvider client={cliente}>
-          <ThemeProvider>
-            <Stack screenOptions={{ headerShown: false }} />
-          </ThemeProvider>
-        </QueryClientProvider>
+        <ContextoApi value={api}>
+          <QueryClientProvider client={cliente}>
+            <ThemeProvider>
+              <Stack screenOptions={{ headerShown: false }} />
+            </ThemeProvider>
+          </QueryClientProvider>
+        </ContextoApi>
       ),
       index: Entry,
       'h/[householdId]/_layout': HouseholdGate,

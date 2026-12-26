@@ -1,5 +1,5 @@
 type Sesion = typeof import('./session');
-type Api = typeof import('@/api/client').api;
+type Api = import('@/api/client').Api;
 
 const almacen = (globalThis as unknown as { almacenSeguro: Map<string, string> }).almacenSeguro;
 const guardado = () => JSON.parse(almacen.get('cellier.sesion') ?? 'null') as unknown;
@@ -23,7 +23,7 @@ let refresco: (token: string) => Promise<Response>;
 let cierre: (token: string) => Promise<Response>;
 let datos: (acceso: string, peticion: Request) => Promise<Response>;
 let sesion: Sesion;
-let api: Api;
+let crearApi: typeof import('@/api/client').crearApi;
 let olvidarCuenta: typeof import('./google').olvidarCuenta;
 let setItemAsync: typeof import('expo-secure-store').setItemAsync;
 
@@ -31,7 +31,7 @@ let setItemAsync: typeof import('expo-secure-store').setItemAsync;
 function abrirApp() {
   jest.isolateModules(() => {
     sesion = jest.requireActual<Sesion>('./session');
-    api = jest.requireActual<typeof import('@/api/client')>('@/api/client').api;
+    ({ crearApi } = jest.requireActual<typeof import('@/api/client')>('@/api/client'));
     ({ olvidarCuenta } = jest.requireMock<typeof import('./google')>('./google'));
     ({ setItemAsync } = jest.requireMock<typeof import('expo-secure-store')>('expo-secure-store'));
   });
@@ -52,14 +52,16 @@ beforeEach(() => {
   refresco = async () => json(200, respuestaAuth(2));
   cierre = async () => new Response(null, { status: 204 });
   datos = async () => json(200, { displayName: 'Ana' });
-  globalThis.fetch = jest.fn(async (entrada: string | URL | Request) => {
+  globalThis.fetch = jest.fn(async (entrada: string | URL | Request, opciones?: RequestInit) => {
     if (!(entrada instanceof Request)) {
       llegadas.push('health');
       return salud();
     }
     const { pathname } = new URL(entrada.url);
     const abortada = new Promise<never>((_, mal) =>
-      entrada.signal.addEventListener('abort', () => mal(new Error('abortada'))),
+      (opciones?.signal ?? entrada.signal).addEventListener('abort', () =>
+        mal(new Error('abortada')),
+      ),
     );
     if (pathname === '/api/v1/auth/refresh') {
       const { refreshToken } = (await entrada.clone().json()) as { refreshToken: string };
@@ -77,13 +79,20 @@ beforeEach(() => {
     }
     const acceso = entrada.headers.get('Authorization')?.replace('Bearer ', '') ?? 'nada';
     llegadas.push(`${entrada.method} ${pathname} ${acceso}`);
-    return datos(acceso, entrada);
+    return Promise.race([datos(acceso, entrada), abortada]);
   }) as typeof fetch;
   abrirApp();
 });
 afterEach(() => jest.useRealTimers());
 
-const pedir = () => api.GET('/api/v1/me').then(({ response }) => response.status);
+/** El cliente de la sesión de ahora, como lo recibe una pantalla. */
+async function apiActual(): Promise<Api> {
+  await sesion.restaurarSesion();
+  return crearApi(sesion.leerSesionActual());
+}
+const estadoDe = (peticion: Promise<{ response: Response }>) =>
+  peticion.then(({ response }) => response.status);
+const pedir = async () => estadoDe((await apiActual()).GET('/api/v1/me'));
 
 test('al abrir, "todavía no lo sé" no es "cerrada"', async () => {
   sembrar();
@@ -172,7 +181,7 @@ test('un 401 de la API renueva y repite la petición con su cuerpo', async () =>
     cuerpos.push(await peticion.text());
     return json(acceso === 'acceso-1' ? 401 : 200);
   };
-  const { response } = await api.PATCH('/api/v1/me', { body: { displayName: 'Ana' } });
+  const { response } = await (await apiActual()).PATCH('/api/v1/me', { body: { displayName: 'Ana' } });
   expect(response.status).toBe(200);
   expect(cuerpos).toEqual(['{"displayName":"Ana"}', '{"displayName":"Ana"}']);
   expect(llegadas).toEqual([
@@ -366,4 +375,109 @@ test('iniciar sesión despierta al servidor, guarda el par y abre', async () => 
   expect(llegadas).toEqual(['health', 'google']);
   expect(guardado()).toMatchObject({ accessToken: 'acceso-9', refreshToken: 'refresco-9' });
   expect(sesion.leerSesion()).toBe('abierta');
+});
+
+describe('cada petición es de la sesión que la creó', () => {
+  const sinSesion = { name: 'SinSesionError' };
+  let deAna: Api;
+
+  beforeEach(async () => {
+    sembrar();
+    deAna = await apiActual();
+  });
+  async function cambiarDePersona() {
+    await sesion.cerrarSesion();
+    await sesion.iniciarSesion('token-de-bruno');
+    expect(sesion.leerSesion()).toBe('abierta');
+  }
+  const conElTokenNuevo = () => llegadas.filter((l) => l.endsWith('acceso-9'));
+
+  test('lo que está en camino se cancela al cerrar, sin esperar respuesta', async () => {
+    let cortada = false;
+    const real = globalThis.fetch;
+    globalThis.fetch = jest.fn((entrada: Request, opciones?: RequestInit) => {
+      opciones?.signal?.addEventListener('abort', () => (cortada = true));
+      return real(entrada, opciones);
+    }) as typeof fetch;
+    datos = () => new Promise(() => {});
+    const peticion = estadoDe(deAna.GET('/api/v1/me')).catch((error: unknown) => error);
+    await pasar(0);
+    expect(cortada).toBe(false);
+    await sesion.cerrarSesion();
+    expect(await peticion).toMatchObject(sinSesion);
+    expect(cortada).toBe(true);
+  });
+
+  test('lo que está en cola no sale: ni sin sesión ni con la de otra persona', async () => {
+    const enCola = (ms: number) =>
+      new Promise((seguir) => setTimeout(seguir, ms))
+        .then(() => deAna.PATCH('/api/v1/me', { body: { displayName: 'Ana' } }))
+        .catch((error: unknown) => error);
+    const cola = [enCola(600), enCola(5_000)];
+    await sesion.cerrarSesion();
+    await pasar(1_000);
+    await sesion.iniciarSesion('token-de-bruno');
+    await pasar(10_000);
+    for (const resultado of await Promise.all(cola)) expect(resultado).toMatchObject(sinSesion);
+    expect(llegadas.filter((l) => l.startsWith('PATCH'))).toEqual([]);
+    // Bruno sí puede.
+    await expect(pedir()).resolves.toBe(200);
+    expect(conElTokenNuevo()).toEqual(['GET /api/v1/me acceso-9']);
+  });
+
+  test('un 401 que llega con otra persona dentro no se repite con su token', async () => {
+    let responder: (r: Response) => void = () => {};
+    datos = () => new Promise((bien) => (responder = bien));
+    const peticion = estadoDe(deAna.GET('/api/v1/me')).catch((error: unknown) => error);
+    await pasar(0);
+    await cambiarDePersona();
+    responder(json(401));
+    expect(await peticion).toMatchObject(sinSesion);
+    await pasar(0);
+    expect(conElTokenNuevo()).toEqual([]);
+  });
+
+  test('lo que esperaba un canje se cancela, y el canje no le da el token de otra', async () => {
+    let responder: (r: Response) => void = () => {};
+    refresco = () => new Promise((bien) => (responder = bien));
+    datos = async () => json(401);
+    const peticiones = [1, 2].map(() =>
+      estadoDe(deAna.GET('/api/v1/me')).catch((error: unknown) => error),
+    );
+    await pasar(0);
+    expect(llegadas).toContain('refresh refresco-1');
+    await sesion.cerrarSesion();
+    for (const resultado of await Promise.all(peticiones)) expect(resultado).toMatchObject(sinSesion);
+    const entrada = sesion.iniciarSesion('token-de-bruno');
+    responder(json(200, respuestaAuth(2)));
+    await entrada;
+    await pasar(0);
+    expect(llegadas.filter((l) => l.includes('/me'))).toEqual([
+      'GET /api/v1/me acceso-1',
+      'GET /api/v1/me acceso-1',
+    ]);
+  });
+
+  test('renovar no cambia de sesión: el mismo cliente sigue sirviendo', async () => {
+    datos = async (acceso) => json(acceso === 'acceso-1' ? 401 : 200);
+    await expect(estadoDe(deAna.GET('/api/v1/me'))).resolves.toBe(200);
+    await expect(estadoDe(deAna.GET('/api/v1/me'))).resolves.toBe(200);
+    expect(llegadas.at(-1)).toBe('GET /api/v1/me acceso-2');
+  });
+
+  test('quien pide con tope sigue pudiendo cortar su petición', async () => {
+    datos = () => new Promise(() => {});
+    const aborto = new AbortController();
+    let cortada = false;
+    const real = globalThis.fetch;
+    globalThis.fetch = jest.fn((entrada: Request, opciones?: RequestInit) => {
+      opciones?.signal?.addEventListener('abort', () => (cortada = true));
+      return real(entrada, opciones);
+    }) as typeof fetch;
+    void deAna.GET('/api/v1/me', { signal: aborto.signal }).catch(() => {});
+    await pasar(0);
+    aborto.abort();
+    expect(cortada).toBe(true);
+    expect(sesion.leerSesion()).toBe('abierta');
+  });
 });

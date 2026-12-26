@@ -1,4 +1,4 @@
-import { api } from '@/api/client';
+import type { Api } from '@/api/client';
 import { ApiError, unwrap } from '@/api/error';
 import type { components } from '@/api/schema';
 import { conTope } from '@/api/timeout';
@@ -22,9 +22,9 @@ const TOPE_MS = 30_000;
  * volver no puede hacer que se olvide, porque el siguiente intento crearía otro.
  */
 let duda: { userId: string; antes: ReadonlySet<string>; nombres: ReadonlySet<string> } | null = null;
-let enCurso: Promise<Creado> | null = null;
+const enCurso = new WeakMap<Api, Promise<Creado>>();
 
-const pedirYo = () =>
+const pedirYo = (api: Api) =>
   conTope(TOPE_MS, (signal) => unwrap(api.GET('/api/v1/me', { signal })));
 
 /** Solo quien crea un hogar entra como ADMIN: uno nuevo, así y con ese nombre, es el del envío perdido. */
@@ -39,9 +39,9 @@ function buscarCreado(yo: UserProfile): Creado | null {
 
 const esFirme = (error: unknown) => error instanceof ApiError && error.status < 500;
 
-async function crear(name: string): Promise<Creado> {
+async function crear(api: Api, name: string): Promise<Creado> {
   const yo = await despertarServidor()
-    .then(pedirYo)
+    .then(() => pedirYo(api))
     .catch((error: unknown) => {
       // Sigue sin saberse qué pasó con el envío anterior.
       throw duda && !esFirme(error) ? new CreacionDudosaError() : error;
@@ -72,7 +72,7 @@ async function crear(name: string): Promise<Creado> {
       throw error;
     }
     const ahora = await despertarServidor()
-      .then(pedirYo)
+      .then(() => pedirYo(api))
       .catch(() => {
         throw new CreacionDudosaError();
       });
@@ -87,9 +87,10 @@ async function crear(name: string): Promise<Creado> {
  * Crea un hogar sin duplicarlo. La API no sabe reconocer un envío repetido, así que si la respuesta
  * se pierde se mira la lista de hogares, y se vuelve a mirar antes de cualquier intento posterior.
  */
-export function crearHogar(name: string): Promise<Creado> {
-  enCurso ??= crear(name).finally(() => {
-    enCurso = null;
-  });
-  return enCurso;
+export function crearHogar(api: Api, name: string): Promise<Creado> {
+  const previa = enCurso.get(api);
+  if (previa) return previa;
+  const nueva = crear(api, name).finally(() => enCurso.delete(api));
+  enCurso.set(api, nueva);
+  return nueva;
 }

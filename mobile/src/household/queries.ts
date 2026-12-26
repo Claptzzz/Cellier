@@ -1,9 +1,10 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { useIsFocused } from 'expo-router/react-navigation';
 
-import { api } from '@/api/client';
+import type { Api } from '@/api/client';
 import { unwrap } from '@/api/error';
 import type { components } from '@/api/schema';
+import { useApi } from '@/session/scope';
 
 type Solicitud = components['schemas']['MyJoinRequest'];
 
@@ -11,18 +12,21 @@ export const CLAVE_YO = ['me'];
 export const CLAVE_SOLICITUDES = ['solicitudes'];
 
 /** El perfil trae los hogares, y es la única fuente que dice a cuáles perteneces. */
-const consultaYo = queryOptions({
-  queryKey: CLAVE_YO,
-  queryFn: () => unwrap(api.GET('/api/v1/me')),
-});
-export const useYo = () => useQuery(consultaYo);
+const consultaYo = (api: Api) =>
+  queryOptions({
+    queryKey: CLAVE_YO,
+    queryFn: () => unwrap(api.GET('/api/v1/me')),
+  });
+export const useYo = () => useQuery(consultaYo(useApi()));
 
-export const useHogar = (householdId: string) =>
-  useQuery({
+export function useHogar(householdId: string) {
+  const api = useApi();
+  return useQuery({
     queryKey: ['hogar', householdId],
     queryFn: () =>
       unwrap(api.GET('/api/v1/households/{householdId}', { params: { path: { householdId } } })),
   });
+}
 
 /** Cada cuánto se pregunta si ya respondieron. */
 export const SONDEO_MS = 15_000;
@@ -37,6 +41,7 @@ const hayPendientes = (solicitudes: Solicitud[] | undefined) =>
  * en primer plano: cada consulta mantiene encendido el servidor, y eso gasta la cuota de Azure.
  */
 export function useMisSolicitudes({ enabled, sondear }: { enabled: boolean; sondear: boolean }) {
+  const api = useApi();
   const aLaVista = useIsFocused();
   return useQuery({
     queryKey: CLAVE_SOLICITUDES,
@@ -51,7 +56,7 @@ export function useMisSolicitudes({ enabled, sondear }: { enabled: boolean; sond
       );
       if (aceptada) {
         await client.cancelQueries({ queryKey: CLAVE_YO });
-        await client.fetchQuery(consultaYo);
+        await client.fetchQuery(consultaYo(api));
       }
       return ahora;
     },
