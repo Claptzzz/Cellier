@@ -7,13 +7,16 @@ export { ArrowsClockwiseIcon } from 'phosphor-react-native/src/icons/ArrowsClock
 export { CaretDownIcon } from 'phosphor-react-native/src/icons/CaretDown';
 export { CheckIcon } from 'phosphor-react-native/src/icons/Check';
 export { CopyIcon } from 'phosphor-react-native/src/icons/Copy';
+export { FunnelSimpleIcon } from 'phosphor-react-native/src/icons/FunnelSimple';
 export { GearIcon } from 'phosphor-react-native/src/icons/Gear';
 export { HouseIcon } from 'phosphor-react-native/src/icons/House';
 export { InfoIcon } from 'phosphor-react-native/src/icons/Info';
+export { MagnifyingGlassIcon } from 'phosphor-react-native/src/icons/MagnifyingGlass';
 export { MinusIcon } from 'phosphor-react-native/src/icons/Minus';
 export { PackageIcon } from 'phosphor-react-native/src/icons/Package';
 export { PlusIcon } from 'phosphor-react-native/src/icons/Plus';
 export { ShareNetworkIcon } from 'phosphor-react-native/src/icons/ShareNetwork';
+export { SortAscendingIcon } from 'phosphor-react-native/src/icons/SortAscending';
 export { TrashIcon } from 'phosphor-react-native/src/icons/Trash';
 export { TrayIcon } from 'phosphor-react-native/src/icons/Tray';
 export { WarningIcon } from 'phosphor-react-native/src/icons/Warning';

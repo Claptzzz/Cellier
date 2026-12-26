@@ -296,6 +296,15 @@ parece pasar sin probarlo. Hay que tocar con el dedo o crear una pantalla tácti
   avisos, de [design-system.md](../docs/design-system.md). Para TalkBack la fila es una sola frase.
 - **La lista se pide entera** y se vuelve a pedir al volver a la app o al tirar hacia abajo. No se
   sondea ni se guarda en disco: sin red al abrir, es un error y nunca «vacía».
+- **Buscar, ordenar y filtrar se hacen en el teléfono**, sobre esa lista (`src/pantry/filter.ts`). La
+  búsqueda ignora mayúsculas y tildes, y mira el nombre y la categoría.
+- **«pina» encuentra «Piña», y al revés.** El hogar es compartido y cada persona escribe como quiere:
+  una fila de más no molesta, y no encontrar algo hace comprarlo dos veces. Al ordenar, la ñ sí va
+  después de la n.
+- **La lista es un `SectionList` y basta.** Medido en un Xiaomi con Android 14, versión de producción y
+  240 artículos: sin huecos en blanco al desplazar, y entre 4 y 7 % de cuadros tardíos (15 % con gestos
+  muy bruscos). Lo que se trababa era escribir: con la ventana de serie, el peor cuadro tardaba 200 ms.
+  Con `windowSize` en 5 y `PantryRow` con `memo`, entre 65 y 97 ms.
 
 ## Los hogares
 

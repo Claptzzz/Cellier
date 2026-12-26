@@ -3,7 +3,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import Storage from 'expo-sqlite/kv-store';
 import { router, Stack } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
-import { Linking, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Linking, StyleSheet } from 'react-native';
 
 import { type Api, crearApi } from '@/api/client';
 import type { components } from '@/api/schema';
@@ -20,7 +20,9 @@ import { HouseholdHome } from './household-home';
 import { HouseholdTabs } from './household-tabs';
 import { Pantry } from './pantry';
 
-jest.mock('@/components/ui/bottom-sheet', () => ({ BottomSheet: () => null }));
+jest.mock('@/components/ui/bottom-sheet', () => ({
+  BottomSheet: ({ open, children }: { open: boolean; children: unknown }) => (open ? children : null),
+}));
 
 const RIVAS = '/api/v1/households/rivas/pantry/items';
 const DEPA = '/api/v1/households/depa/pantry/items';
@@ -238,4 +240,126 @@ test('al cambiar de hogar no se ve ni un momento la despensa del otro', async ()
   await asentar();
   expect(screen.queryByText('Huevos')).toBeNull();
   expect(screen.getByLabelText('Cargando la despensa')).toBeTruthy();
+});
+
+describe('buscar, ordenar y filtrar', () => {
+  const CAMPO = 'Buscar en la despensa';
+  const con = (name: string, category?: string, cambios: Partial<Articulo> = {}) =>
+    articulo(name, { product: { id: name, name, unit: 'UNIT', category }, ...cambios });
+  const filas = () =>
+    screen
+      .queryAllByLabelText(/sin nivel objetivo/)
+      .map((f) => (f.props.accessibilityLabel as string).split('.')[0]);
+  const escribir = async (texto: string) => {
+    await fireEvent.changeText(screen.getByLabelText(CAMPO), texto);
+    await asentar();
+  };
+  const pulsar = async (name: string | RegExp, rol = 'button') => {
+    await fireEvent.press(screen.getByRole(rol as 'button', { name }));
+    await asentar();
+  };
+  const callarse = () => act(() => jest.advanceTimersByTimeAsync(1_000));
+  let dicho: jest.SpyInstance;
+
+  beforeEach(() => {
+    dicho = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear();
+    despensas[RIVAS] = [
+      con('Leche', 'Lácteos', { quantity: 5 }),
+      con('Piña', undefined, { quantity: 2, expiresAt: '2099-01-02' }),
+      con('Queso', 'Lácteos', { quantity: 0 }),
+      con('Arroz', 'Despensa', { quantity: 9, expiresAt: '2099-01-01' }),
+    ];
+  });
+
+  test('busca sin tildes, dice cuántos quedan, y se puede borrar', async () => {
+    await abrir();
+    expect(filas()).toEqual(['Arroz', 'Leche', 'Piña', 'Queso']);
+    expect(screen.queryByRole('button', { name: 'Borrar la búsqueda' })).toBeNull();
+    await escribir('lacteos');
+    expect(filas()).toEqual(['Leche', 'Queso']);
+    expect(screen.getByText('2 de 4 productos')).toBeTruthy();
+    await pulsar('Borrar la búsqueda');
+    expect(filas()).toHaveLength(4);
+    expect(screen.queryByText(/ de 4 productos/)).toBeNull();
+  });
+
+  test('TalkBack oye una sola cuenta al terminar de escribir, aunque la cifra no cambie', async () => {
+    await abrir();
+    await callarse();
+    expect(dicho).not.toHaveBeenCalled();
+    for (const texto of ['l', 'la', 'lac']) await fireEvent.changeText(screen.getByLabelText(CAMPO), texto);
+    await callarse();
+    expect(dicho.mock.calls).toEqual([['2 de 4 productos']]);
+    await escribir('lact');
+    await callarse();
+    await escribir('zzz');
+    await callarse();
+    expect(dicho.mock.calls.slice(1)).toEqual([['2 de 4 productos'], ['Ningún producto encaja']]);
+    // Una recarga no es una búsqueda.
+    dicho.mockClear();
+    await recargar();
+    await callarse();
+    expect(dicho).not.toHaveBeenCalled();
+  });
+
+  test('sin resultados no es «vacía», y se sale con un botón', async () => {
+    await abrir();
+    await escribir('zzz');
+    expect(screen.getByText('Nada encaja con esa búsqueda')).toBeTruthy();
+    expect(screen.queryByText(VACIA)).toBeNull();
+    await pulsar('Quitar filtros');
+    expect(filas()).toHaveLength(4);
+    await callarse();
+    expect(dicho).toHaveBeenLastCalledWith('4 productos');
+  });
+
+  test('filtra por categoría, y lo dice en el botón y en voz alta', async () => {
+    await abrir();
+    await pulsar('Categoría: todas');
+    await pulsar('Lácteos', 'radio');
+    expect(filas()).toEqual(['Leche', 'Queso']);
+    expect(screen.getByRole('button', { name: 'Categoría: Lácteos' })).toBeTruthy();
+    await callarse();
+    expect(dicho).toHaveBeenLastCalledWith('2 de 4 productos');
+    await pulsar('Categoría: Lácteos');
+    await pulsar('Todas', 'radio');
+    expect(filas()).toHaveLength(4);
+  });
+
+  test('si nadie usa categorías, no se ofrecen', async () => {
+    despensas[RIVAS] = [con('Leche')];
+    await abrir();
+    expect(screen.queryByRole('button', { name: /^Categoría/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Orden: Nombre' })).toBeTruthy();
+  });
+
+  test.each([
+    ['Queda menos', ['Piña', 'Leche', 'Arroz', 'Queso']],
+    ['Vence antes', ['Arroz', 'Piña', 'Leche', 'Queso']],
+  ])('ordena por «%s», con lo agotado siempre al final', async (orden, esperado) => {
+    await abrir();
+    await pulsar('Orden: Nombre');
+    await pulsar(orden, 'radio');
+    expect(filas()).toEqual(esperado);
+  });
+
+  test('con la despensa vacía o sin cargar no hay buscador', async () => {
+    despensas[RIVAS] = [];
+    await abrir();
+    expect(screen.queryByLabelText(CAMPO)).toBeNull();
+    despensas[RIVAS] = 'sin red';
+    cliente.clear();
+    await abrir();
+    expect(screen.queryByLabelText(CAMPO)).toBeNull();
+  });
+
+  test('la búsqueda no pasa a otro hogar', async () => {
+    despensas[DEPA] = [con('Café')];
+    await abrir();
+    await escribir('leche');
+    await act(async () => router.replace('/h/depa/pantry'));
+    await asentar();
+    expect(filas()).toEqual(['Café']);
+    expect(screen.getByLabelText(CAMPO).props.value).toBe('');
+  });
 });
