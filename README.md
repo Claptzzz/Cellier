@@ -391,6 +391,7 @@ cada pull request**, con estos trabajos en paralelo:
 | **Backend** | `actions/setup-java` con Temurin 25 y caché de Maven, y `./mvnw -B -ntp verify` desde `backend/`. Después comprueba que `docs/openapi.json` está al día |
 | **Contrato** | Compara `docs/openapi.json` con el de la rama de destino y falla si hay un cambio incompatible ([política](docs/politica-compatibilidad-api.md)) |
 | **Frontend** | `actions/setup-node` con caché de npm sobre `frontend/package-lock.json`, y `npm ci`, `npm test` y `npm run build` desde `frontend/` |
+| **E2E** | Los tests de Playwright de `frontend/e2e/` contra el backend y un PostgreSQL reales, un trabajo por navegador: `chromium-desktop` y `mobile-safari` (WebKit). Corre si cambian `frontend/`, `backend/` o `docker-compose.e2e.yml`. Si falla, sube el informe con capturas y trazas |
 | **Mobile** | Desde `mobile/`: comprueba que los tipos generados coinciden con `docs/openapi.json`, y typecheck, lint y tests. No compila la app de Android |
 
 Son independientes a propósito: si el frontend falla, el resultado del backend sigue

@@ -20,7 +20,7 @@ test.describe('Consumir un producto hasta que se acaba', () => {
     // Agregar: "Pan de molde" no tiene ninguna coincidencia en el catálogo del hogar, así
     // que en cuanto la búsqueda responde la propia pantalla pregunta la unidad directo,
     // sin pedir permiso para crear (sólo lo pide cuando hay sugerencias que descartar).
-    await page.getByRole('button', { name: /Agregar producto/ }).first().click();
+    await page.getByRole('button', { name: 'Agregar producto' }).filter({ visible: true }).click();
     const dialogo = page.locator('dialog[open]');
     await dialogo.getByLabel('Producto').fill('Pan de molde');
     await dialogo.getByLabel('Unidad').selectOption('UNIT');

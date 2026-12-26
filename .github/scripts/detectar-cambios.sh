@@ -32,6 +32,8 @@ le_importa() {
     contrato:.github/excepciones-contrato/*) return 0 ;;
     contrato:.github/scripts/comparar-contrato.sh | contrato:.github/scripts/probar-comparador.sh) return 0 ;;
     frontend:frontend/*) return 0 ;;
+    # Los e2e levantan el backend, la web y su propia base: todo lo que arrancan cuenta.
+    e2e:frontend/* | e2e:backend/* | e2e:docker-compose.e2e.yml) return 0 ;;
     # Un test compara los colores de la app y los de la web con design-system.md.
     mobile:docs/design-system.md | mobile:frontend/src/styles.scss) return 0 ;;
     mobile:mobile/* | mobile:docs/openapi.json) return 0 ;;
@@ -46,7 +48,7 @@ le_importa() {
 }
 
 case $job in
-  backend | contrato | frontend | mobile | imagen) ;;
+  backend | contrato | frontend | e2e | mobile | imagen) ;;
   *)
     echo "::error::detectar-cambios.sh no conoce el job '$job'." >&2
     exit 2
