@@ -19,7 +19,9 @@ import { Entry } from './entry';
 import { HouseholdGate } from './household-gate';
 import { HouseholdHome } from './household-home';
 import { AnotherHousehold } from './another-household';
+import { HouseholdTabs } from './household-tabs';
 import { JoinHousehold } from './join-household';
+import { Pantry } from './pantry';
 import { SentRequests } from './sent-requests';
 
 type Esquemas = components['schemas'];
@@ -75,7 +77,8 @@ beforeEach(async () => {
     const { url, method } = typeof entrada === 'string' ? { url: entrada, method: 'GET' } : entrada;
     const ruta = (method === 'GET' ? '' : `${method} `) + new URL(url).pathname;
     pedidas.push(ruta);
-    const destino = servidor[ruta];
+    // La despensa se prueba en pantry.test.tsx.
+    const destino = servidor[ruta] ?? (ruta.endsWith('/pantry/items') ? ok([]) : undefined);
     const respuesta =
       typeof destino === 'function'
         ? await destino(typeof entrada === 'string' || method !== 'POST' ? null : await entrada.json())
@@ -124,7 +127,9 @@ async function abrir(initialUrl = '/') {
       ),
       index: Entry,
       'h/[householdId]/_layout': HouseholdGate,
-      'h/[householdId]/home': HouseholdHome,
+      'h/[householdId]/(tabs)/_layout': HouseholdTabs,
+      'h/[householdId]/(tabs)/pantry': Pantry,
+      'h/[householdId]/(tabs)/home': HouseholdHome,
       create: CreateHousehold,
       join: JoinHousehold,
       another: AnotherHousehold,
@@ -174,7 +179,7 @@ describe('a dónde lleva la entrada', () => {
       servidor[rota] = rota.endsWith('me') ? perfil('ana', RIVAS) : ok([]);
       await fireEvent.press(screen.getByRole('button', { name: 'Volver a cargar' }));
       await asentar();
-      expect(ruta()).toBe(rota.endsWith('me') ? '/h/rivas/home' : '/');
+      expect(ruta()).toBe(rota.endsWith('me') ? '/h/rivas/pantry' : '/');
     },
   );
 
@@ -183,11 +188,11 @@ describe('a dónde lleva la entrada', () => {
     expect(ruta()).toBe('/h/depa/home');
     cliente.clear();
     await abrir();
-    expect(ruta()).toBe('/h/depa/home');
+    expect(ruta()).toBe('/h/depa/pantry');
     cliente.clear();
     servidor['/api/v1/me'] = perfil('beto', RIVAS, DEPA);
     await abrir();
-    expect(ruta()).toBe('/h/rivas/home');
+    expect(ruta()).toBe('/h/rivas/pantry');
     expect(avisos()).toEqual([]);
   });
 });
@@ -201,7 +206,7 @@ describe('perder el acceso con el hogar abierto', () => {
     // Solo se repite la petición del hogar: es su respuesta la que tiene que sacar de aquí.
     await act(async () => void cliente.refetchQueries({ queryKey: ['hogar', 'rivas'] }));
     await asentar();
-    expect(ruta()).toBe('/h/depa/home');
+    expect(ruta()).toBe('/h/depa/pantry');
     expect(avisos()).toEqual([AVISO]);
   });
 
@@ -229,7 +234,7 @@ describe('perder el acceso con el hogar abierto', () => {
 
   test('un hogar ajeno en la ruta recorre el mismo camino, sin pedir nada de él', async () => {
     await abrir('/h/ajeno/home');
-    expect(ruta()).toBe('/h/rivas/home');
+    expect(ruta()).toBe('/h/rivas/pantry');
     expect(avisos()).toEqual([AVISO]);
     expect(pedidas).not.toContain('/api/v1/households/ajeno');
   });
@@ -330,12 +335,14 @@ describe('crear un hogar', () => {
     await fireEvent.changeText(screen.getByLabelText('Nombre del hogar'), '  Casa Rivas ');
   });
 
-  test('lleva al hogar nuevo, con su código', async () => {
+  test('lleva al hogar nuevo con su código a la vista; al reabrir la app, a su despensa', async () => {
     await pulsar('Crear hogar');
     expect(guardados[0]?.name).toBe('Casa Rivas');
     expect(ruta()).toBe('/h/h0/home');
     expect(screen.getByLabelText(/^Código de ingreso: K 7/)).toBeTruthy();
     expect(avisos()).toEqual(['Tu hogar está listo']);
+    await abrir('/');
+    expect(ruta()).toBe('/h/h0/pantry');
   });
 
   test('sin nombre no envía nada', async () => {
@@ -427,6 +434,8 @@ describe('crear un hogar', () => {
     await fireEvent.changeText(screen.getByLabelText('Nombre del hogar'), 'Depa');
     await pulsar('Crear hogar');
     expect(ruta()).toBe('/h/h1/home');
+    await act(() => router.back());
+    expect(ruta()).toBe('/h/h1/pantry');
     expect(router.canGoBack()).toBe(false);
   });
 
@@ -565,7 +574,7 @@ describe('la sala de espera', () => {
     expect(ruta()).toBe('/');
     expect(anuncios()).toEqual(['Te aceptaron en Casa Rivas. Ya puedes entrar.']);
     await pulsar('Entrar a Casa Rivas');
-    expect(ruta()).toBe('/h/rivas/home');
+    expect(ruta()).toBe('/h/rivas/pantry');
     expect(router.canGoBack()).toBe(false);
   });
 
@@ -776,17 +785,17 @@ describe('cambiar de hogar', () => {
 
   test('cambia, lo dice, «atrás» no vuelve al anterior y al reabrir sigue ahí', async () => {
     await abrir();
-    expect(ruta()).toBe('/h/rivas/home');
+    expect(ruta()).toBe('/h/rivas/pantry');
     await abrirHoja();
     await elegir(/^Depa/);
-    expect(ruta()).toBe('/h/depa/home');
+    expect(ruta()).toBe('/h/depa/pantry');
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
     expect(router.canGoBack()).toBe(false);
     await pasar(1_000);
     expect(dicho.mock.calls).toEqual([['Ahora estás en Depa Ñuñoa.']]);
     cliente.clear();
     await abrir();
-    expect(ruta()).toBe('/h/depa/home');
+    expect(ruta()).toBe('/h/depa/pantry');
   });
 
   test('tocar el que ya está abierto solo cierra la hoja', async () => {
@@ -864,7 +873,7 @@ describe('cambiar de hogar', () => {
     expect(ruta()).toBe('/requests');
     expect(dicho.mock.calls).toEqual([['Te aceptaron en Casa de la playa. Ya puedes entrar.']]);
     await pulsar('Entrar a Casa de la playa');
-    expect(ruta()).toBe('/h/playa/home');
+    expect(ruta()).toBe('/h/playa/pantry');
     expect(router.canGoBack()).toBe(false);
   });
 
@@ -889,6 +898,6 @@ describe('cambiar de hogar', () => {
   test('una lista vieja, pendiente de un hogar que ya es tuyo, no te retiene en la entrada', async () => {
     cliente.setQueryData(['solicitudes'], [pedida('PENDING')]);
     await abrir();
-    expect(ruta()).toBe('/h/rivas/home');
+    expect(ruta()).toBe('/h/rivas/pantry');
   });
 });

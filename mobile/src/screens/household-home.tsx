@@ -1,4 +1,3 @@
-import { useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { abrirWeb } from '@/api/web';
@@ -6,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
+import { useHogarAbierto } from '@/household/current';
 import { resumenDeHogar } from '@/household/describe';
 import { useHogar, useYo } from '@/household/queries';
 import { espacio } from '@/theme/tokens';
@@ -18,7 +18,7 @@ import { Screen } from './screen';
 import { AvisoServidor } from './server-status';
 
 export function HouseholdHome() {
-  const { householdId } = useLocalSearchParams<{ householdId: string }>();
+  const householdId = useHogarAbierto();
   const { data: yo } = useYo();
   const detalle = useHogar(householdId);
   const hogar = yo?.households.find(({ id }) => id === householdId);
@@ -27,7 +27,7 @@ export function HouseholdHome() {
   const admin = hogar.role === 'ADMIN';
 
   return (
-    <Screen>
+    <Screen tabs>
       <View style={styles.cabecera}>
         <HouseholdSwitcher hogar={hogar} />
         <Text tone="textMuted">{resumenDeHogar(hogar)}</Text>

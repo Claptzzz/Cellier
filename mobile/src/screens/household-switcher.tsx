@@ -67,7 +67,7 @@ export function HouseholdSwitcher({ hogar }: { hogar: Hogar }) {
     setAbierta(false);
     if (id === hogar.id) return;
     // El último usado lo guarda HouseholdGate al entrar.
-    router.replace({ pathname: '/h/[householdId]/home', params: { householdId: id } });
+    router.replace({ pathname: '/h/[householdId]/pantry', params: { householdId: id } });
     anunciar(`Ahora estás en ${name}.`);
   };
 

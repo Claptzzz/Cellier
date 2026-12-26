@@ -240,8 +240,15 @@ manda nada: no pasó nada que contar, y `ck_stock_movements_sign` lo rechazaría
 **En fila, por artículo.** Las dos clases de escritura de D2 no pueden salir a la vez. Un
 toque es relativo; un número tecleado es absoluto y viaja con la versión. Si se solaparan, el
 absoluto usaría una versión que el relativo está a punto de invalidar y el usuario recibiría
-un conflicto **contra sí mismo**. Por eso la versión se lee al **salir** la petición, no al
-abrir el campo: para entonces los toques propios ya pasaron por esa misma fila.
+un conflicto **contra sí mismo**.
+
+**La versión es la que se leyó al abrir el campo, y solo la hacen avanzar las escrituras
+propias** (D2). Si la respuesta de un toque propio llega antes de que salga el número, su versión
+sustituye a la leída. La que trae una recarga no: puede venir de un cambio ajeno que quien escribe
+no tenía delante, y mandarla lo borraría en silencio en vez de dar el 409.
+
+*Deuda de la web (2026-12-26):* `pantry-writes.ts` lee la versión al salir la petición, así que una
+recarga a mitad de edición puede tapar un cambio ajeno. Esta regla decía eso mismo, en contra de D2.
 
 ### Dos detalles que sólo se ven mirando
 
@@ -269,6 +276,15 @@ comprobara después, el ajuste ya habría escrito su movimiento y el historial m
 una operación rechazada.
 
 ---
+
+### Deuda: una escritura sin respuesta no se puede repetir
+
+**Abierta (2026-12-26).** Si no llega la respuesta de un `:consume` o un `:restock`, no se sabe si se
+guardó, y repetirlo podría descontar dos veces. Hace falta una **clave de idempotencia**: el
+cliente manda un identificador por escritura y el backend reconoce la que ya aplicó. Sin ella no
+se puede repetir sola una escritura dudosa, ni guardar en disco los toques pendientes para que
+sobrevivan a que Android cierre la app. En M3 se acepta que se pierdan. Escanear (M4) y Compras (M5)
+la necesitan más, porque escriben en ráfaga y en sitios con mala cobertura.
 
 ## D11 · Agregar: la unidad se elige una vez, y sólo cuando hay que elegirla
 

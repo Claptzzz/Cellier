@@ -33,7 +33,7 @@ export function Entry() {
 
   // Si te aceptaron mientras mirabas, entras tú con el botón.
   if (inicial && !aceptada) {
-    return <Redirect href={{ pathname: '/h/[householdId]/home', params: { householdId: inicial } }} />;
+    return <Redirect href={{ pathname: '/h/[householdId]/pantry', params: { householdId: inicial } }} />;
   }
   return (
     <Screen>

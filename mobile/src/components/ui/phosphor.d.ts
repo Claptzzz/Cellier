@@ -5,6 +5,7 @@ export {
   CaretDownIcon,
   CheckIcon,
   CopyIcon,
+  HouseIcon,
   InfoIcon,
   MinusIcon,
   PackageIcon,

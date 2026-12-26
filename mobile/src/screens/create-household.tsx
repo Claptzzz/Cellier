@@ -16,7 +16,7 @@ import { useServidor } from '@/server/wake';
 import { espacio } from '@/theme/tokens';
 
 import { FormError } from './form-error';
-import { irALaEntrada } from './go-home';
+import { irAlHogarNuevo } from './go-home';
 import { Screen } from './screen';
 import { ScreenHeader } from './screen-header';
 import { AvisoServidor } from './server-status';
@@ -39,8 +39,7 @@ export function CreateHousehold() {
         title: 'Tu hogar está listo',
         detail: 'Comparte el código con quienes viven contigo.',
       });
-      // La entrada abre el último usado, que ahora es este.
-      irALaEntrada(router);
+      irAlHogarNuevo(router, id);
     },
   });
 
