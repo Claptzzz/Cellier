@@ -32,6 +32,7 @@ jest.mock('expo-haptics', () => ({
   performAndroidHapticsAsync: jest.fn(async () => {}),
 }));
 jest.mock('./src/theme/navigation-bar', () => ({ setNavigationBarIconsDark: jest.fn() }));
+jest.mock('./src/theme/night-mode', () => ({ recordarNoche: jest.fn() }));
 jest.mock('./src/session/google', () => ({
   elegirCuenta: jest.fn(async () => 'token-de-google'),
   olvidarCuenta: jest.fn(async () => {}),

@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { abrirWeb } from '@/api/web';
@@ -10,7 +11,6 @@ import { resumenDeHogar } from '@/household/describe';
 import { useHogar, useYo } from '@/household/queries';
 import { espacio } from '@/theme/tokens';
 
-import { AccountCard } from './account-card';
 import { HouseholdSwitcher } from './household-switcher';
 import { JoinCode } from './join-code';
 import { LoadError } from './load-error';
@@ -18,6 +18,7 @@ import { Screen } from './screen';
 import { AvisoServidor } from './server-status';
 
 export function HouseholdHome() {
+  const router = useRouter();
   const householdId = useHogarAbierto();
   const { data: yo } = useYo();
   const detalle = useHogar(householdId);
@@ -56,7 +57,12 @@ export function HouseholdHome() {
         label={admin ? 'Gestionar el hogar' : 'Ver el hogar en la web'}
         onPress={() => abrirWeb(`/h/${householdId}/${admin ? 'manage' : 'home'}`)}
       />
-      <AccountCard />
+      <Button
+        variant="secondary"
+        icon="gear"
+        label="Ajustes"
+        onPress={() => router.push('/settings')}
+      />
     </Screen>
   );
 }

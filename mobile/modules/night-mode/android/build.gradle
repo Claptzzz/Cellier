@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'io.github.claptzzz.cellier'
+version = '0.1.0'
+
+android {
+  namespace "io.github.claptzzz.cellier.nightmode"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+}
