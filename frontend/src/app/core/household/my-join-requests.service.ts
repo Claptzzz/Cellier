@@ -55,7 +55,7 @@ export class MyJoinRequestsService {
       timeout({ each: PROFILE_LOAD_TIMEOUT_MS }),
       tap((requests) => this.items.set(requests)),
       catchError(() => {
-        this.items.set('failed');
+        this.items.set([]);
         return of(null);
       }),
     );
