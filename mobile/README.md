@@ -74,8 +74,15 @@ CELLIER_KEYSTORE_PASSWORD=<la que elegiste>
 ### La URL de la API
 
 `EXPO_PUBLIC_API_URL`, que se inlina al compilar: `.env.development` apunta al backend local y
-`.env.production`, a Azure. Para usar otra en tu máquina, crea `.env.local`, que no se versiona.
+`.env.production`, a Azure. Para usar otra en desarrollo, crea `.env.local`, que no se versiona.
 Fuera de desarrollo la app exige `https`.
+
+**Un APK de release lleva los valores de `.env.production` o no existe**
+(`plugins/with-release-env.js`). Gradle no sabía que las `EXPO_PUBLIC_*` entran en el paquete: si solo
+cambiaban ellas, reutilizaba el anterior y la build salía en verde con la URL vieja. Ahora lo
+regenera. Además, cada build de release lee el APK, y si no coincide, falla y lo borra. Eso también
+detiene un `.env.local` olvidado, que Expo prefiere a `.env.production`. Solo cubre el APK: si algún
+día se genera un AAB para Play, hay que añadirlo.
 
 En los mismos archivos está `EXPO_PUBLIC_GOOGLE_CLIENT_ID`: el cliente OAuth **web**, no el de
 Android, porque es el `aud` que comprueba el backend. No es un secreto.

@@ -63,6 +63,7 @@
         }
       ],
       "./plugins/with-signing",
+      "./plugins/with-release-env",
       [
         "./plugins/with-config-changes",
         {
