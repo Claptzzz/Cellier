@@ -78,6 +78,11 @@ Van en el PR de la web de después de M3, con la deuda siguiente.
   estaba. Si entra otra persona, se la lleva ahí: no ve datos ajenos, porque el guard la manda a un
   hogar suyo, pero le aparece «No existe ese hogar, o ya no perteneces a él».
 
+## Deuda: el favicon no es el icono de la app
+
+En el mismo PR de la web, después de M3. `frontend/public/favicon.ico` tiene que ser igual al icono del
+móvil. El dibujo está en `mobile/assets/icon/icon.svg`.
+
 ## Deuda: buscar y ordenar la despensa
 
 En el mismo PR de la web, después de M3.

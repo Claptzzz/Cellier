@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="cellier_fondo">#10161B</color>
+
+  <style name="CellierSplash" parent="CellierSplashOscuro" />
+</resources>

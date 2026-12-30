@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 y anteriores: ahí la pantalla de arranque es el fondo de la ventana. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item>
+    <color android:color="#F3F5F6" />
+  </item>
+  <item android:drawable="@drawable/cellier_splash_claro" android:gravity="center" />
+</layer-list>

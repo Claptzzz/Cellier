@@ -194,6 +194,28 @@ Android, porque es el `aud` que comprueba el backend. No es un secreto.
   `adb shell am start -a android.intent.action.VIEW -d cellier://dev/ui`, con la app ya abierta; no
   se incluye en el bundle de producción.
 
+## El icono y la pantalla de arranque
+
+- **El dibujo está en `assets/icon/*.svg`**, sobre el lienzo de 108 dp de Android y dentro del círculo
+  seguro de 66: `foreground` (la capa del icono adaptable), `monochrome` (Android la tiñe con el fondo de
+  pantalla) e `icon` (Android 7 y anteriores). Los PNG salen de ahí:
+
+  ```bash
+  for f in foreground monochrome icon; do
+    rsvg-convert -w 1024 -h 1024 assets/icon/$f.svg -o assets/icon/$f.png
+  done
+  ```
+
+- **La pantalla de arranque está en `modules/night-mode`**, porque depende del tema elegido en Ajustes.
+  `plugins/with-splash-theme.js` la pone también para la primera vez y para «Sistema». Es el dibujo
+  monocromático copiado a mano; un test compara los trazos y los colores.
+- **Entre el arranque y la primera pantalla se ve la ventana**, así que lleva el fondo del tema
+  (`cellier_fondo`). El plugin va **antes** que `expo-system-ui` en `app.json`, que si no lo borra.
+- **Después de cambiar algo de esto:** `npx expo prebuild --platform android` y recompilar.
+- **Pendiente para M7:** las notificaciones necesitan su propio icono pequeño para la barra de estado, una
+  silueta de un solo color sobre transparente. No sirve el monocromático: está dibujado para el lienzo
+  de 108, con márgenes, y a 24 dp la banda se cerraría.
+
 ## Despertar el servidor al abrir la app
 
 El backend escala a cero y su arranque en frío tarda 24-28 s

@@ -9,11 +9,18 @@
     "platforms": [
       "android"
     ],
+    "icon": "./assets/icon/icon.png",
     "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon/foreground.png",
+        "monochromeImage": "./assets/icon/monochrome.png",
+        "backgroundColor": "#0A5FBF"
+      },
       "package": "io.github.claptzzz.cellier",
       "versionCode": 1
     },
     "plugins": [
+      "./plugins/with-splash-theme",
       "expo-router",
       "expo-dev-client",
       "expo-system-ui",
