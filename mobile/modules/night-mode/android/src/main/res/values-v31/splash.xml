@@ -3,6 +3,7 @@
 <resources>
   <style name="CellierSplashClaro" parent="android:Theme.Material.Light.NoActionBar">
     <item name="android:windowSplashScreenBackground">#F3F5F6</item>
+    <item name="android:windowSplashScreenAnimatedIcon">@drawable/cellier_splash_claro</item>
     <item name="android:windowBackground">#F3F5F6</item>
     <item name="android:statusBarColor">@android:color/transparent</item>
     <item name="android:navigationBarColor">@android:color/transparent</item>
@@ -11,6 +12,7 @@
   </style>
   <style name="CellierSplashOscuro" parent="android:Theme.Material.NoActionBar">
     <item name="android:windowSplashScreenBackground">#10161B</item>
+    <item name="android:windowSplashScreenAnimatedIcon">@drawable/cellier_splash_oscuro</item>
     <item name="android:windowBackground">#10161B</item>
     <item name="android:statusBarColor">@android:color/transparent</item>
     <item name="android:navigationBarColor">@android:color/transparent</item>

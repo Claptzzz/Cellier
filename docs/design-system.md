@@ -98,6 +98,10 @@ reservado a lo que toca la comida sin ser comida (tablas, guantes, tiritas), por
 comestible es azul. En Cellier marca la herramienta (acción, foco, estado activo) y nunca el
 contenido del inventario.
 
+**La única excepción es el icono de la app**, y la pantalla de arranque que lo repite: un frasco con
+la banda de nivel dentro, rellena de `accent`. Representa a Cellier, no una cantidad, y con un color
+de estado diría que algo está bien o por vencer. Dentro de la app, la banda nunca es azul.
+
 ## Tipografía
 
 | Uso | Familia | Regla |
@@ -350,7 +354,7 @@ rellena** codifica cuánto queda respecto del nivel objetivo, el **color** codif
 y el **canal de fondo** (`--surface-sunken`) da la referencia contra la que se lee la
 proporción. Sin ese canal, una banda al 30% y una banda simplemente corta se ven igual.
 
-No es una barra de progreso: no hay porcentaje ni relleno de marca. Es un nivel dentro de un
+No es una barra de progreso: no hay porcentaje ni relleno de marca (salvo en el icono de la app). Es un nivel dentro de un
 recorrido, como un termómetro.
 
 ### Qué canal soporta qué

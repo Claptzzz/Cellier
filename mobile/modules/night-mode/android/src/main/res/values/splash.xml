@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- La pantalla de arranque en Android 11 y anteriores. La de Android 12 en adelante, en values-v31. -->
+<resources>
+  <!-- El fondo de la ventana entre el arranque y la primera pantalla: `surface` de src/theme/colors.ts. -->
+  <color name="cellier_fondo">#F3F5F6</color>
+
+  <style name="CellierSplashClaro" parent="android:Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">@drawable/cellier_splash_ventana_claro</item>
+  </style>
+  <style name="CellierSplashOscuro" parent="android:Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@drawable/cellier_splash_ventana_oscuro</item>
+  </style>
+
+  <!-- El de MainActivity (plugins/with-splash-theme.js): sigue al teléfono. En oscuro, values-night. -->
+  <style name="CellierSplash" parent="CellierSplashClaro" />
+</resources>
